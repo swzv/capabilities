@@ -36,3 +36,26 @@ test('failed reload leaves the previous generation discoverable', async (t) => {
   assert.equal(bridge.list()[0].plugin.revision, first.revision)
   assert.deepEqual(await host.invoke('review'), { instructions: 'old' })
 })
+
+test('superseded generations dispose only after in-flight calls finish', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  const started = Promise.withResolvers()
+  const unblock = Promise.withResolvers()
+  const disposed = Promise.withResolvers()
+  let count = 0
+  await bridge.load('project', 'extra', () => ({
+    contributions: [tool('echo', async () => { started.resolve(); await unblock.promise; return 'original' })],
+    dispose: () => { count++; disposed.resolve() },
+  }))
+  const call = host.invoke('echo')
+  await started.promise
+  await bridge.reload('project', 'extra', () => ({ contributions: [tool('echo', () => 'new')] }))
+  assert.equal(await host.invoke('echo'), 'new')
+  assert.equal(count, 0)
+  unblock.resolve()
+  assert.equal(await call, 'original')
+  await disposed.promise
+  assert.equal(count, 1)
+})
