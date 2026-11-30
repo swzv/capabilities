@@ -19,3 +19,8 @@ test('wire rejects string protocol version', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":\"1\",\"op\":\"list\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects missing operation', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
