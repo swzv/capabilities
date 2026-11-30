@@ -223,3 +223,13 @@ test('cancellation stops secret collection before the next key', async (t) => {
   }, handlers: new Map([['read', () => assert.fail('cancelled handler received secrets')]]) })
   await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('cooperative handlers receive the caller signal', async (t) => {
+  const { bridge, host } = await setup(t)
+  const controller = new AbortController()
+  await bridge.load('project', 'extension', () => ({ contributions: [tool('read', (_input, _secrets, _identity, signal) => {
+    assert.equal(signal, controller.signal)
+    return 'done'
+  })] }))
+  assert.equal(await host.invoke('read', null, undefined, { signal: controller.signal }), 'done')
+})
