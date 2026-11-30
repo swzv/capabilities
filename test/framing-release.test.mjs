@@ -69,3 +69,7 @@ test('line mode rejects invalid UTF8 and decodes the next valid frame', async (t
 test('line mode rejects a UTF8 BOM before a document', async (t) => {
   assert.deepEqual(codes(await collect([[0xef, 0xbb, 0xbf], info + '\n'])), ['invalid-request'])
 })
+
+test('line mode recovers after malformed JSON in the middle of a stream', async (t) => {
+  assert.deepEqual(codes(await collect([info + '\n{bad}\n' + list + '\n'])), ['ok', 'invalid-request', 'ok'])
+})
