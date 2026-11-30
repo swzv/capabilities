@@ -122,6 +122,9 @@ export class CapabilityStore {
   }
 
   async install(scope: Scope, registry: Registry, name: string, pin: string, digest: string): Promise<Installed> {
+    if (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) {
+      throw new Error('Registry release digest mismatch: expected lowercase SHA-256')
+    }
     const entry = await registry.get(name, pin)
     if (entry.digest !== digest) throw new Error('Registry release digest mismatch')
     return this.save(scope, entry.source, true)
