@@ -88,3 +88,8 @@ test('zero versions and dotfile markers are accepted', () => {
   const parsed = parseManifest(manifest('review', { version: '0.0.0', markers: ['.editorconfig'] }))
   assert.deepEqual([parsed.version, parsed.markers], ['0.0.0', ['.editorconfig']])
 })
+
+test('structured and legacy workflow declarations coexist', () => {
+  const steps = ['first', { capability: 'next', input: 'previous' }]
+  assert.deepEqual(parseManifest(declaration('review', { kind: 'workflow', steps, result: 'last' })).steps, steps)
+})
