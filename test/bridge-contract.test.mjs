@@ -168,3 +168,17 @@ test('external ESM entry modules reload changed code in process', async (t) => {
   await bridge.reload('project', 'external')
   assert.equal(await host.invoke('echo'), 'second')
 })
+
+test('busy plugin IDs reject overlapping reload or removal requests', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const ready = Promise.withResolvers()
+  const first = bridge.load('project', 'extra', async () => {
+    await ready.promise
+    return { contributions: [skill('review', 'ready')] }
+  })
+  await assert.rejects(bridge.reload('project', 'extra'), /update in progress/)
+  assert.throws(() => bridge.remove('project', 'extra'), /update in progress/)
+  ready.resolve()
+  await first
+})
