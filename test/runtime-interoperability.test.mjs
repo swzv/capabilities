@@ -193,3 +193,12 @@ test('approval receives the same cancellation signal as its invocation', async (
   } })
   assert.deepEqual(await host.invoke('read', null, undefined, { signal: controller.signal }), { instructions: 'hello' })
 })
+
+test('cancellation after approval prevents side effects', async (t) => {
+  const { store } = await setup(t)
+  await declare(store, 'read', { kind: 'tool', handler: 'read' })
+  const controller = new AbortController()
+  const host = runtime(store, { authorize: () => { controller.abort(); return true },
+    handlers: new Map([['read', () => assert.fail('cancelled handler executed')]]) })
+  await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
+})
