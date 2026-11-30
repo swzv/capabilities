@@ -7,3 +7,4 @@ export {
 } from './bridge.js'
 export { manifestPlugin, modulePlugin } from './plugin-source.js'
 export { Catalog, buildCatalog, type CatalogEntry, type CatalogIndex } from './catalog.js'
+export { handleJsonRequest, type JsonResponse } from './json-protocol.js'
