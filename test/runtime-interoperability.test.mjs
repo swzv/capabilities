@@ -133,3 +133,9 @@ test('planning rejects cycles shared by nested compositions', async (t) => {
   await declare(store, 'next', { kind: 'command', steps: ['first'] })
   await assert.rejects(host.plan('first'), /Capability cycle/)
 })
+
+test('planning validates IDs before accessing the store', async (t) => {
+  const { store, host } = await setup(t)
+  store.list = () => assert.fail('invalid ID touched storage')
+  await assert.rejects(host.plan('bad/name'), /Invalid capability ID/)
+})
