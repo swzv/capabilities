@@ -119,3 +119,11 @@ test('runtime rejects hooks as nested steps before approvals', async (t) => {
   const host = runtime(store, { authorize: () => assert.fail('invalid plan reached authorization') })
   await assert.rejects(host.invoke('compose'), /Invalid step on-save/)
 })
+
+test('missing dependencies fail preflight before any handler executes', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'command', steps: ['echo', 'missing'] })
+  await declare(store, 'echo', { kind: 'tool', handler: 'echo' })
+  const host = runtime(store, { handlers: new Map([['echo', () => assert.fail('executed an incomplete plan')]]) })
+  await assert.rejects(host.invoke('compose'), /Invalid step missing/)
+})
