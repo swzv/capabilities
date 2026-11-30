@@ -1,8 +1,12 @@
 import { createInterface } from 'node:readline'
 
-export function respond({ id, method, params }) {
+export function respond({ id, method, params }, { modern = false } = {}) {
   if (id === undefined) return
   const envelope = { jsonrpc: '2.0', id }
+  if (modern && method === 'server/discover') {
+    return { ...envelope, result: { supportedVersions: ['2026-07-28'], capabilities: { tools: {}, prompts: {}, resources: {} }, ttlMs: 0, cacheScope: 'private' } }
+  }
+  if (modern && method === 'initialize') return { ...envelope, error: { code: -32601, message: 'Use discovery' } }
   const results = {
     initialize: () => ({ protocolVersion: params.protocolVersion, capabilities: { tools: {}, prompts: {}, resources: {} }, serverInfo: { name: 'fixture', version: '1.0.0' } }),
     'tools/list': () => ({
@@ -21,8 +25,9 @@ export function respond({ id, method, params }) {
 }
 
 if (process.argv.includes('--stdio')) {
+  const modern = process.argv.includes('--modern')
   for await (const line of createInterface({ input: process.stdin })) {
-    const reply = respond(JSON.parse(line))
+    const reply = respond(JSON.parse(line), { modern })
     if (reply) process.stdout.write(`${JSON.stringify(reply)}\n`)
   }
 }
