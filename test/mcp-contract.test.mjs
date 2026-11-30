@@ -47,3 +47,11 @@ test('MCP resources refuse model selected URI overrides', async (t) => {
 test('MCP tool input requires object parameters', async (t) => {
   await assert.rejects(mcpHandler(binding())(['array'], {}, invocation), /arguments must be an object/)
 })
+
+test('MCP catalogs filter names across paginated discovery', async (t) => {
+  const catalog = mcpCatalogHandler({ endpoint: stdio, protocol: 'legacy', tools: ['echo'], prompts: ['welcome'], resources: ['fixture://about'] })
+  const result = await catalog(null, {}, invocation)
+  assert.deepEqual(result.tools.map(({ name }) => name), ['echo'])
+  assert.deepEqual(result.prompts.map(({ name }) => name), ['welcome'])
+  assert.deepEqual(result.resources.map(({ uri }) => uri), ['fixture://about'])
+})
