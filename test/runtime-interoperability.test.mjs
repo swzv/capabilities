@@ -105,3 +105,11 @@ test('planning an event with no matching hooks returns no approvals', async (t) 
   const { host } = await setup(t)
   assert.deepEqual(await host.planDispatch('unregistered'), [])
 })
+
+test('planning never calls a host secret provider', async (t) => {
+  const { store } = await setup(t)
+  await declare(store, 'read', { kind: 'tool', handler: 'read', secrets: ['TOKEN', 'TOKEN'] })
+  const host = runtime(store, { secret: () => assert.fail('secret resolution during planning'),
+    handlers: new Map([['read', () => assert.fail('handler ran during planning')]]) })
+  assert.deepEqual((await host.plan('read'))[0].secrets, ['TOKEN'])
+})
