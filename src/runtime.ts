@@ -1,4 +1,4 @@
-import { acquireBridge, type AgentBridge, type PluginIdentity } from './bridge.js'
+import { acquireBridge, type AgentBridge, type LiveCapability, type PluginIdentity } from './bridge.js'
 import { id, type Json, type Scope } from './manifest.js'
 import { CapabilityStore, type Installed } from './store.js'
 
@@ -27,6 +27,7 @@ type Execution = (input: Json) => Promise<Json>
 type Binding = Installed & { plugin?: PluginIdentity; handler?: Handler }
 type Catalog = Map<string, Binding>
 type RetainPlugins = (revisions: ReadonlySet<string>) => void
+export type DiscoveredCapability = Installed | LiveCapability
 
 export class Runtime {
   private readonly authorize: Host['authorize']
@@ -42,6 +43,17 @@ export class Runtime {
     this.secret = host.secret
     if (host.bridge && host.bridge.store !== store) throw new Error('Bridge and runtime must share the same store')
     this.bridge = host.bridge
+  }
+
+  async list(scope?: Scope): Promise<DiscoveredCapability[]> {
+    if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
+    return this.withCatalog(async (global, project) => {
+      const entries = scope === 'global' ? global : scope === 'project' ? project : new Map([...global, ...project])
+      return [...entries.keys()].sort().map((name) => {
+        const { handler: _handler, plugin, ...entry } = entries.get(name)!
+        return structuredClone(plugin ? { ...entry, plugin } : entry)
+      })
+    })
   }
 
   async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
