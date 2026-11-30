@@ -157,3 +157,9 @@ test('aborted invocation stops before store lookup', async (t) => {
   store.list = () => assert.fail('cancelled call touched storage')
   await assert.rejects(host.invoke('read', null, undefined, { signal: aborted() }), { code: 'cancelled' })
 })
+
+test('aborted dispatch stops before checking hook registrations', async (t) => {
+  const { store, host } = await setup(t)
+  store.list = () => assert.fail('cancelled hook touched storage')
+  await assert.rejects(host.dispatch('save', null, { signal: aborted() }), { code: 'cancelled' })
+})
