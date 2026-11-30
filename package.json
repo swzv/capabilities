@@ -4,10 +4,22 @@
   "description": "Portable capability manifests, registry, and agent runtime",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=22.18" },
-  "bin": { "tink-capabilities": "./dist/cli.js" },
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist", "SPEC.md"],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "tink-capabilities": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "SPEC.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test",
@@ -16,5 +28,8 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
   }
 }
