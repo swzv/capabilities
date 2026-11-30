@@ -33,3 +33,7 @@ test('line mode leaves an empty stream without a response', async (t) => {
 test('line mode ignores empty chunks between data', async (t) => {
   assert.deepEqual(codes(await collect(['', info, '', '\n', ''])), ['ok'])
 })
+
+test('line mode processes multiple frames in a single chunk', async (t) => {
+  assert.deepEqual(codes(await collect([info + '\n' + list + '\n'])), ['ok', 'ok'])
+})
