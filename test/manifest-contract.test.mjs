@@ -50,3 +50,7 @@ test("registry markers reject directory separators", () => {
 test("registry markers reject trailing Windows dots", () => {
   assert.throws(() => parseManifest(manifest('review', { "markers":["package.json."] })), { message: "Invalid capability metadata" })
 })
+
+test("tools require a valid host handler identifier", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"tool","handler":"shell.exe", instructions: undefined })), { message: "Invalid handler or secret name" })
+})
