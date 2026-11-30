@@ -87,7 +87,7 @@ export class Registry {
     const entries: Release[] = []
     for (const filename of await filenames(this.path)) {
       const match = /^cap-([a-z][a-z0-9-]*)@([0-9.]+)\.json$/.exec(filename)
-      if (!match) continue
+      if (!match || !id(match[1]) || !version(match[2])) continue
       const { manifest, digest } = await this.get(match[1], match[2])
       entries.push({ manifest, digest })
     }
@@ -151,7 +151,7 @@ export class CapabilityStore {
     const entries: Installed[] = []
     for (const filename of await filenames(path)) {
       const match = /^cap-([a-z][a-z0-9-]*)\.lock$/.exec(filename)
-      if (!match) continue
+      if (!match || !id(match[1])) continue
       const locked = await readManifestFile(join(path, filename), manifestSizeLimit + 65).catch((error: unknown) => {
         if (!missing(error)) throw error
       })
