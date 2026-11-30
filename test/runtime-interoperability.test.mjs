@@ -63,3 +63,10 @@ test('planning de-duplicates approvals across nested workflows', async (t) => {
   await declare(store, 'build', { kind: 'workflow', steps: ['read', 'nested', 'read'] })
   assert.deepEqual((await host.plan('build')).map(({ id }) => id), ['build', 'read', 'nested'])
 })
+
+test('planning exposes an active live plugin revision', async (t) => {
+  const { bridge, host } = await setup(t)
+  const generation = await bridge.load('project', 'overrides', () => ({ contributions: [skill('read')] }))
+  const [entry] = await host.plan('read')
+  assert.equal(entry.plugin, generation)
+})
