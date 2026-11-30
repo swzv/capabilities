@@ -59,3 +59,24 @@ test('superseded generations dispose only after in-flight calls finish', async (
   await disposed.promise
   assert.equal(count, 1)
 })
+
+test('removal immediately hides a busy plugin and disposes it after drain', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  const started = Promise.withResolvers()
+  const unblock = Promise.withResolvers()
+  const disposed = Promise.withResolvers()
+  await bridge.load('project', 'extra', () => ({
+    contributions: [tool('echo', async () => { started.resolve(); await unblock.promise; return 'finished' })],
+    dispose: disposed.resolve,
+  }))
+  const call = host.invoke('echo')
+  await started.promise
+  bridge.remove('project', 'extra')
+  assert.deepEqual(bridge.list(), [])
+  await assert.rejects(host.invoke('echo'), /not installed/)
+  unblock.resolve()
+  assert.equal(await call, 'finished')
+  await disposed.promise
+})
