@@ -48,3 +48,12 @@ test('runtime snapshots registered host mappings', async (t) => {
   handlers.set('echo', () => 'changed')
   assert.equal(await host.invoke('echo'), 'original')
 })
+
+test('previous workflow results flow into the next capability', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'pipeline', { kind: 'workflow', steps: ['up', { capability: 'suffix', input: 'previous' }] })
+  await declare(store, 'up', { kind: 'tool', handler: 'up' })
+  await declare(store, 'suffix', { kind: 'agent', handler: 'suffix' })
+  const host = runtime(store, { handlers: new Map([['up', (value) => value.toUpperCase()]]), agents: new Map([['suffix', (value) => value + '!']]) })
+  assert.deepEqual(await host.invoke('pipeline', 'yes'), ['YES', 'YES!'])
+})
