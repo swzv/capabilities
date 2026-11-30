@@ -53,3 +53,7 @@ test('line mode rejects an unterminated final request', async (t) => {
 test('line mode preserves completed replies before an incomplete tail', async (t) => {
   assert.deepEqual(codes(await collect([info + '\n' + list])), ['ok', 'invalid-request'])
 })
+
+test('line mode reports blank frames without dropping following requests', async (t) => {
+  assert.deepEqual(codes(await collect(['\n' + info + '\n'])), ['invalid-request', 'ok'])
+})
