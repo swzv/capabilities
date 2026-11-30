@@ -84,3 +84,23 @@ test('draining includes asynchronous disposal error reporting', async (t) => {
   await drain
   assert.equal(done, true)
 })
+
+test('unrelated active calls do not delay retired plugin cleanup', async (t) => {
+  const { bridge, host } = await setup(t)
+  const entered = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let disposed = false
+  await bridge.load('project', 'idle', () => ({ contributions: [skill('idle')], dispose: () => { disposed = true } }))
+  await bridge.load('project', 'busy', () => ({ contributions: [tool('slow', async () => {
+    entered.resolve()
+    await finish.promise
+    return 'finished'
+  })] }))
+  const pending = host.invoke('slow')
+  await entered.promise
+  bridge.remove('project', 'idle')
+  await bridge.drain()
+  assert.equal(disposed, true)
+  finish.resolve()
+  assert.equal(await pending, 'finished')
+})
