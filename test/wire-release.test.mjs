@@ -44,3 +44,8 @@ test('wire rejects top level array', async () => {
   const reply = await handleJsonRequest(noRuntime, "[]")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects top level string', async () => {
+  const reply = await handleJsonRequest(noRuntime, "\"list\"")
+  assert.equal(reply.error.code, 'invalid-request')
+})
