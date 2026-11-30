@@ -263,3 +263,9 @@ test('dispatch pins caller data throughout asynchronous hook authorization', asy
   approval.resolve(true)
   assert.deepEqual(await pending, [[{ text: 'original' }]])
 })
+
+test('invalid invocation IDs fail before touching the capability store', async (t) => {
+  const { store, host } = await setup(t)
+  store.list = () => assert.fail('invalid ID reached stored catalog')
+  await assert.rejects(host.invoke('../review'), /Invalid capability ID/)
+})
