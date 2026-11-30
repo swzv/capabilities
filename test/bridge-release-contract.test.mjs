@@ -248,3 +248,18 @@ test('invocation pins caller data while approval is pending', async (t) => {
   approval.resolve(true)
   assert.deepEqual(await pending, { text: ['original'] })
 })
+
+test('dispatch pins caller data throughout asynchronous hook authorization', async (t) => {
+  const { store, bridge } = await setup(t)
+  const approval = Promise.withResolvers()
+  const host = runtime(store, { bridge, authorize: () => approval.promise })
+  await bridge.load('project', 'extension', () => ({ contributions: [
+    tool('echo', (value) => value),
+    { manifest: declaration('on-save', { kind: 'hook', event: 'save', steps: ['echo'] }) },
+  ] }))
+  const input = { text: 'original' }
+  const pending = host.dispatch('save', input)
+  input.text = 'changed'
+  approval.resolve(true)
+  assert.deepEqual(await pending, [[{ text: 'original' }]])
+})
