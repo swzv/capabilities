@@ -52,7 +52,8 @@ async function main(args: string[]): Promise<unknown> {
   if (command === 'json') {
     const result = await runJsonCli(store, args.slice(1))
     if (!result.ok) process.exitCode = 1
-    return result
+    process.stdout.write(JSON.stringify(result) + '\n')
+    return
   }
 
   if (command === 'registry') {
