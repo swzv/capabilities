@@ -83,3 +83,12 @@ test('workspace reads preserve byte order marks and line endings', async (t) => 
   await writeFile(join(workspace, 'notes.txt'), source)
   assert.equal((await files(workspace).read('notes.txt')).text, source)
 })
+
+test('workspace reads deny access before touching the filesystem', async (t) => {
+  const { workspace } = await project(t)
+  const { read } = files(workspace, (op, path, request) => {
+    assert.deepEqual([op, path, request.id], ['read', 'missing.txt', 'test'])
+    return false
+  })
+  await assert.rejects(read('missing.txt'), /Workspace read denied/)
+})
