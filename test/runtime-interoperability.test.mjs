@@ -24,3 +24,10 @@ test('planning a skill exposes its exact grant digest without applying authoriza
   const [entry] = await host.plan('read')
   assert.deepEqual([entry.scope, entry.id, entry.digest], ['project', 'read', saved.digest])
 })
+
+test('planning resolves global explicitly despite project shadowing', async (t) => {
+  const { store, host } = await setup(t)
+  const global = await store.create('global', manifest('read'))
+  await store.create('project', manifest('read', { instructions: 'different' }))
+  assert.equal((await host.plan('read', 'global'))[0].digest, global.digest)
+})
