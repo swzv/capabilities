@@ -80,6 +80,19 @@ export class Runtime {
     })
   }
 
+  async plan(name: string, scope?: Scope): Promise<Invocation[]> {
+    if (!id(name)) throw new Error('Invalid capability ID')
+    checkScope(scope)
+    return this.withCatalog(async (global, project) =>
+      this.prepare([resolveRoot(name, scope, global, project)], global, project).approvals)
+  }
+
+  async planDispatch(event: string): Promise<Invocation[]> {
+    if (!id(event)) throw new Error('Invalid hook event')
+    return this.withCatalog(async (global, project) =>
+      this.prepare(eventRoots(event, global, project), global, project).approvals)
+  }
+
   async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
     if (!id(name)) throw new Error('Invalid capability ID')
     checkScope(scope)
@@ -111,9 +124,7 @@ export class Runtime {
     }
   }
 
-  private async execute(
-    roots: Binding[], input: Json, global: Catalog, project: Catalog, retain?: RetainPlugins,
-  ): Promise<Json[]> {
+  private prepare(roots: Binding[], global: Catalog, project: Catalog): { steps: Execution[]; approvals: Invocation[] } {
     const approvals = new Map<string, Invocation>()
     const active = new Set<string>()
     let occurrences = 0
@@ -161,15 +172,21 @@ export class Runtime {
       }
     }
 
-    const plan = roots.map(prepare)
-    retain?.(new Set([...approvals.values()].flatMap(({ plugin }) => plugin ? [plugin.revision] : [])))
-    for (const approval of approvals.values()) {
+    return { steps: roots.map(prepare), approvals: [...approvals.values()] }
+  }
+
+  private async execute(
+    roots: Binding[], input: Json, global: Catalog, project: Catalog, retain?: RetainPlugins,
+  ): Promise<Json[]> {
+    const { steps, approvals } = this.prepare(roots, global, project)
+    retain?.(new Set(approvals.flatMap(({ plugin }) => plugin ? [plugin.revision] : [])))
+    for (const approval of approvals) {
       if (await this.authorize(approval) !== true) {
         throw new RuntimeError('denied', `Capability denied: ${approval.scope}:${approval.id}`)
       }
     }
     const outputs: Json[] = []
-    for (const step of plan) outputs.push(await step(input))
+    for (const step of steps) outputs.push(await step(input))
     return outputs
   }
 
