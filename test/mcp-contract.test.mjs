@@ -66,3 +66,7 @@ test('MCP catalog allowlists are fixed at host registration', async (t) => {
 test('MCP HTTP requires HTTPS outside loopback', async (t) => {
   assert.throws(() => mcpHandler(binding({ endpoint: { transport: 'http', url: 'http://example.com/mcp' } })), /requires HTTPS/)
 })
+
+test('MCP HTTP endpoints reject embedded credentials', async (t) => {
+  assert.throws(() => mcpHandler(binding({ endpoint: { transport: 'http', url: 'https://user:secret@example.com/mcp' } })), /requires HTTPS/)
+})
