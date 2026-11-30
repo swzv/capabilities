@@ -27,7 +27,8 @@ export function mcpConnection({ endpoint, timeoutMs = 30_000, protocol = 'auto' 
       const token = target.bearerSecret ? secrets[target.bearerSecret] : undefined
       if (target.bearerSecret && !token) throw new Error('MCP bearer secret unavailable')
       return new StreamableHTTPClientTransport(url, {
-        redirectPolicy: 'error',
+        redirectPolicy: 'same-origin',
+        fetch: (input, init) => fetch(input, { ...init, redirect: 'error' }),
         requestInit: token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
       })
     }
