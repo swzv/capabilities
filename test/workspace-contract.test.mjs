@@ -107,3 +107,13 @@ test('workspace writes default to create only', async (t) => {
   assert.deepEqual(await readdir(workspace), ['notes.txt'])
   assert.equal(await readFile(join(workspace, 'notes.txt'), 'utf8'), 'first')
 })
+
+test('workspace replacements require independent approval', async (t) => {
+  const { workspace } = await project(t)
+  const operations = []
+  const { write } = files(workspace, (op) => { operations.push(op); return op !== 'replace' })
+  await write('notes.txt', 'first')
+  await assert.rejects(write('notes.txt', 'second', true), /Workspace replacement denied/)
+  assert.deepEqual(operations, ['write', 'write', 'replace'])
+  assert.equal(await readFile(join(workspace, 'notes.txt'), 'utf8'), 'first')
+})
