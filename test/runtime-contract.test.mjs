@@ -148,3 +148,13 @@ test('hook dispatch orders global work before project work', async (t) => {
   await declare(store, 'a-hook', { kind: 'hook', event: 'save', steps: ['value'], result: 'last' }, 'project')
   assert.deepEqual(await runtime(store).dispatch('save'), [{ instructions: 'global' }, { instructions: 'project' }])
 })
+
+test('workspace adapters still require capability approval first', async (t) => {
+  const { store, workspace } = await project(t)
+  await declare(store, 'writer', { kind: 'tool', handler: 'write-file' })
+  const host = runtime(store, {
+    authorize: () => false,
+    handlers: workspaceHandlers({ root: workspace, authorize: () => assert.fail('file approval requested after capability denial') }),
+  })
+  await assert.rejects(host.invoke('writer', { path: 'notes.txt', text: 'hello' }), /Capability denied/)
+})
