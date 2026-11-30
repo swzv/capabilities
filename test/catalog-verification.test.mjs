@@ -122,3 +122,11 @@ test('shell catalog verify reports the versioned catalog with no install', async
   assert.deepEqual(JSON.parse(result.stdout), index)
   assert.deepEqual(await store.list('project'), [])
 })
+
+test('shell catalog verify leaves the source index bytes untouched', async (t) => {
+  const { runCli, source } = await setup(t)
+  const before = await readFile(source, 'utf8')
+  const result = runCli('catalog', 'verify', source)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(await readFile(source, 'utf8'), before)
+})
