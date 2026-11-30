@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline/promises'
 import { Catalog, buildCatalog } from './catalog.js'
+import { runJsonCli } from './json-cli.js'
 import type { Json } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { CapabilityStore, Registry, readManifestFile } from './store.js'
 
 const help = `Usage: capable <command>
+
+  json [--approvals <file>]  Read one JSON request from stdin
 
   registry add <registry-directory> <manifest.json>
   registry list <registry-directory>
@@ -44,6 +47,12 @@ async function main(args: string[]): Promise<unknown> {
   if (!command || (args.length === 1 && ['--help', '-h'].includes(command))) {
     console.log(help)
     return
+  }
+
+  if (command === 'json') {
+    const result = await runJsonCli(store, args.slice(1))
+    if (!result.ok) process.exitCode = 1
+    return result
   }
 
   if (command === 'registry') {
