@@ -97,3 +97,8 @@ test('MCP connector credentials use scoped runtime secrets', async (t) => {
   assert.deepEqual(await host.invoke('echo', { note: 'request' }), { ok: true })
   assert.ok(requests >= 2)
 })
+
+test('MCP protocol tool failures halt capability execution', async (t) => {
+  const operate = mcpHandler(binding({ name: 'absent', protocol: 'legacy' }))
+  await assert.rejects(operate(null, {}, invocation), { message: 'MCP request failed' })
+})
