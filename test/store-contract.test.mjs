@@ -44,3 +44,11 @@ test('installing a registry release preserves its exact manifest bytes', async (
   const lock = await readFile(join(workspace, '.capabilities', 'project', 'cap-review.lock'), 'utf8')
   assert.equal(lock, digest + '\n' + source)
 })
+
+test('concurrent scope creation cannot overwrite the winning manifest', async (t) => {
+  const { store } = await project(t)
+  const creations = await Promise.allSettled(['one', 'two'].map((instructions) => store.create('project', manifest('review', { instructions }))))
+  assert.equal(creations.filter(({ status }) => status === 'fulfilled').length, 1)
+  assert.equal(creations.find(({ status }) => status === 'rejected').reason.code, 'EEXIST')
+  assert.equal((await store.list('project'))[0].digest, creations.find(({ status }) => status === 'fulfilled').value.digest)
+})
