@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline/promises'
-import { CapabilityStore, Registry, Runtime, type Json } from './index.js'
-import { readManifestFile } from './store.js'
+import type { Json } from './manifest.js'
+import { Runtime } from './runtime.js'
+import { CapabilityStore, Registry, readManifestFile } from './store.js'
 
 const help = `Usage: tink-capabilities <command>
 
