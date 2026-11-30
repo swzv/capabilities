@@ -114,3 +114,8 @@ test('wire rejects plan with unsupported scope', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan\",\"id\":\"skill\",\"scope\":\"user\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects plan with an input field', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan\",\"id\":\"skill\",\"input\":{}}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
