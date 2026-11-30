@@ -27,6 +27,7 @@
     "CATALOG.md",
     "JSON.md",
     "INSTALL.md",
+    "INTEGRATIONS.md",
     "examples/catalog",
     "docs/research/in-process-plugin-lifecycle.md",
     "docs/research/shell-framing-and-cancellation.md"

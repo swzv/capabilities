@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { access, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 const npm = process.env.npm_execpath
 assert.ok(npm, 'Run this check with npm run test:package')
-const directory = await mkdtemp(join(tmpdir(), 'capable-package-'))
+const scratchRoot = await realpath(tmpdir())
+const directory = await mkdtemp(join(scratchRoot, 'capable-package-'))
 const runNpm = (args, cwd) => execFileSync(process.execPath, [npm, ...args], { cwd, encoding: 'utf8' })
 
 try {
@@ -26,5 +27,8 @@ try {
   assert.equal(JSON.parse(command(['catalog', 'verify', catalog])).releases.length, 1)
   console.log('Verified offline installation, capable JSON, and the packaged starter catalog')
 } finally {
-  await rm(directory, { recursive: true, force: true })
+  const target = await realpath(directory)
+  assert.equal(dirname(target), scratchRoot)
+  assert.ok(basename(target).startsWith('capable-package-'))
+  await rm(target, { recursive: true, force: true })
 }
