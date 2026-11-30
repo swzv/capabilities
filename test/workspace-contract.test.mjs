@@ -29,3 +29,7 @@ test('workspace paths reject Unix absolute paths', () => {
 test('workspace paths reject Windows drive paths', () => {
   assert.throws(() => workspacePath("C:/notes.txt"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject Windows separator aliases', () => {
+  assert.throws(() => workspacePath("docs\\notes.txt"), { message: 'Invalid workspace path' })
+})
