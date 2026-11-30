@@ -81,3 +81,11 @@ test('an explicit original selector restores the caller payload', async (t) => {
   const host = runtime(store, { handlers: new Map([['echo', (input) => input]]) })
   assert.deepEqual(await host.invoke('compose', 5), [null, 5])
 })
+
+test('last result projection returns the final value without an array', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: ['first', 'last'], result: 'last' })
+  await store.create('project', manifest('first', { instructions: 'first' }))
+  await store.create('project', manifest('last', { instructions: 'last' }))
+  assert.deepEqual(await runtime(store).invoke('compose'), { instructions: 'last' })
+})
