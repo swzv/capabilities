@@ -12,3 +12,8 @@ test('MCP stdio tools exchange structured JSON arguments', async (t) => {
   const result = await operate({ note: 'hello', details: { count: 2 } }, {}, invocation)
   assert.deepEqual(JSON.parse(result.content[0].text), { note: 'hello', details: { count: 2 } })
 })
+
+test('MCP automatic negotiation supports legacy servers', async (t) => {
+  const result = await mcpHandler(binding())(null, {}, invocation)
+  assert.deepEqual(JSON.parse(result.content[0].text), {})
+})
