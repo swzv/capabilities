@@ -102,3 +102,10 @@ test('line mode uses bytes rather than characters for frame limits', async (t) =
   assert.ok(input.length < 256 * 1024)
   assert.deepEqual(codes(await collect([input + '\n'])), ['invalid-request'])
 })
+
+test('line mode uses separate host options for every valid frame', async (t) => {
+  let optionsCalls = 0
+  const value = (await collect([info + '\n{bad}\n' + info + '\n'], host, () => { optionsCalls++; return {} }))
+  assert.deepEqual(codes(value), ['ok', 'invalid-request', 'ok'])
+  assert.equal(optionsCalls, 3)
+})
