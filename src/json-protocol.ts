@@ -28,19 +28,22 @@ export function fields(value: Record<string, unknown>, allowed: string[]): boole
   return Object.keys(value).every((key) => allowed.includes(key))
 }
 
-function jsonValue(value: unknown, depth = 0): value is Json {
-  if (depth > 64) return false
+function jsonValue(value: unknown, depth = 0, budget = { nodes: 131_072 }): value is Json {
+  if (depth > 64 || --budget.nodes < 0) return false
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return true
   if (typeof value === 'number') return Number.isFinite(value)
-  if (Array.isArray(value)) return Array.from(value).every((item) => jsonValue(item, depth + 1))
+  if (Array.isArray(value)) {
+    for (const item of value) if (!jsonValue(item, depth + 1, budget)) return false
+    return true
+  }
   if (!record(value)) return false
   const prototype = Object.getPrototypeOf(value)
   if (prototype !== null && prototype !== Object.prototype) return false
-  return Object.values(value).every((item) => jsonValue(item, depth + 1))
+  return Object.values(value).every((item) => jsonValue(item, depth + 1, budget))
 }
 
 function parse(source: string): Request | undefined {
-  if (Buffer.byteLength(source, 'utf8') > jsonRequestLimit) return
+  if (typeof source !== 'string' || Buffer.byteLength(source, 'utf8') > jsonRequestLimit) return
   let value: unknown
   try {
     value = JSON.parse(source)
