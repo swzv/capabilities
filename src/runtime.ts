@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
+import { acquireBridge, type AgentBridge, type PluginIdentity } from './bridge.js'
 import { id, type Json, type Scope } from './manifest.js'
 import { CapabilityStore, type Installed } from './store.js'
 
@@ -12,6 +13,7 @@ export type Invocation = Readonly<{
   root: string
   handler?: string
   secrets: readonly string[]
+  plugin?: PluginIdentity
 }>
 
 export type Handler = (input: Json, secrets: Readonly<Record<string, string>>, invocation: Invocation) => Json | Promise<Json>
@@ -19,10 +21,13 @@ export type Host = {
   authorize: (invocation: Invocation) => boolean | Promise<boolean>
   handlers?: ReadonlyMap<string, Handler>
   agents?: ReadonlyMap<string, Handler>
+  bridge?: AgentBridge
   secret?: (invocation: Invocation, name: string) => string | undefined | Promise<string | undefined>
 }
 
 type Execution = (input: Json) => Promise<Json>
+type Binding = Installed & { plugin?: PluginIdentity; handler?: Handler }
+type Catalog = Map<string, Binding>
 
 export async function readDotEnvSecret(path: string, name: string): Promise<string | undefined> {
   const values = parseEnv(await readFile(path, 'utf8'))
@@ -34,53 +39,66 @@ export class Runtime {
   private readonly handlers: Map<string, Handler>
   private readonly agents: Map<string, Handler>
   private readonly secret: Host['secret']
+  private readonly bridge: Host['bridge']
 
   constructor(private readonly store: CapabilityStore, host: Host) {
     this.authorize = host.authorize
     this.handlers = new Map(host.handlers)
     this.agents = new Map(host.agents)
     this.secret = host.secret
+    if (host.bridge && host.bridge.store !== store) throw new Error('Bridge and runtime must share the same store')
+    this.bridge = host.bridge
   }
 
   async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
     if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
-    const [global, project] = await this.load()
-    const entry = scope === 'global' ? global.get(name)
-      : scope === 'project' ? project.get(name) : project.get(name) ?? global.get(name)
-    if (!entry) throw new Error(`Capability is not installed: ${name}`)
-    if (entry.manifest.kind === 'hook') throw new Error('Dispatch the hook event to run a hook')
-    return (await this.execute([entry], input, global, project))[0]
+    return this.withCatalog(async (global, project) => {
+      const entry = scope === 'global' ? global.get(name)
+        : scope === 'project' ? project.get(name) : project.get(name) ?? global.get(name)
+      if (!entry) throw new Error(`Capability is not installed: ${name}`)
+      if (entry.manifest.kind === 'hook') throw new Error('Dispatch the hook event to run a hook')
+      return (await this.execute([entry], input, global, project))[0]
+    })
   }
 
   async dispatch(event: string, input: Json = null): Promise<Json[]> {
     if (!id(event)) throw new Error('Invalid hook event')
-    const [global, project] = await this.load()
-    const hooks = [...global.values(), ...project.values()].filter(({ manifest }) =>
-      manifest.kind === 'hook' && manifest.event === event)
-    return this.execute(hooks, input, global, project)
+    return this.withCatalog(async (global, project) => {
+      const hooks = [global, project].flatMap((catalog) => [...catalog.keys()].sort()
+        .map((key) => catalog.get(key)!)
+        .filter(({ manifest }) => manifest.kind === 'hook' && manifest.event === event))
+      return this.execute(hooks, input, global, project)
+    })
   }
 
-  private async load(): Promise<[Map<string, Installed>, Map<string, Installed>]> {
-    const [global, project] = await Promise.all([this.store.list('global'), this.store.list('project')])
-    const byId = (entries: Installed[]) => new Map(entries.map((entry) => [entry.manifest.id, entry]))
-    return [byId(global), byId(project)]
+  private async withCatalog<Result>(run: (global: Catalog, project: Catalog) => Promise<Result>): Promise<Result> {
+    const snapshot = this.bridge?.[acquireBridge]()
+    try {
+      const [global, project] = await Promise.all([this.store.list('global'), this.store.list('project')])
+      const byId = (entries: Installed[]): Catalog => new Map(entries.map((entry) => [entry.manifest.id, entry]))
+      const catalogs = { global: byId(global), project: byId(project) }
+      for (const entry of snapshot?.bindings ?? []) catalogs[entry.scope].set(entry.manifest.id, entry)
+      return await run(catalogs.global, catalogs.project)
+    } finally {
+      snapshot?.release()
+    }
   }
 
   private async execute(
-    roots: Installed[], input: Json, global: Map<string, Installed>, project: Map<string, Installed>,
+    roots: Binding[], input: Json, global: Catalog, project: Catalog,
   ): Promise<Json[]> {
     const approvals = new Map<string, Invocation>()
     const active = new Set<string>()
     let occurrences = 0
 
-    const prepare = (entry: Installed): Execution => {
+    const prepare = (entry: Binding): Execution => {
       if (++occurrences > 256) throw new Error('Capability plan exceeds 256 invocations')
       const { manifest, scope, root, digest } = entry
       const key = `${scope}:${manifest.id}`
       if (active.has(key)) throw new Error(`Capability cycle at ${key}`)
       const handler = 'handler' in manifest ? manifest.handler : undefined
       const approval = Object.freeze({
-        id: manifest.id, version: manifest.version, digest, kind: manifest.kind, scope, root, handler,
+        id: manifest.id, version: manifest.version, digest, kind: manifest.kind, scope, root, handler, plugin: entry.plugin,
         secrets: Object.freeze('secrets' in manifest ? [...new Set(manifest.secrets)] : []),
       })
       approvals.set(key, approval)
@@ -89,9 +107,9 @@ export class Runtime {
         return async () => ({ instructions: manifest.instructions })
       }
       if ('handler' in manifest) {
-        const call = manifest.kind === 'agent'
+        const call = entry.handler ?? (manifest.kind === 'agent'
           ? this.agents.get(manifest.handler) ?? this.handlers.get(manifest.handler)
-          : this.handlers.get(manifest.handler)
+          : this.handlers.get(manifest.handler))
         if (!call) throw new Error(`Missing host handler: ${manifest.handler}`)
         if (approval.secrets.length && !this.secret) throw new Error(`Secret provider unavailable for ${key}`)
         return (value) => this.callHandler(call, approval, value)
