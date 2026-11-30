@@ -22,8 +22,7 @@ async function directory(path: string, create: boolean): Promise<boolean> {
   return Boolean(entry)
 }
 
-export async function readManifestFile(path: string): Promise<string> {
-  const limit = manifestSizeLimit + 65
+export async function readManifestFile(path: string, limit = manifestSizeLimit): Promise<string> {
   const entry = await lstat(path)
   const invalid = () => new Error('Invalid capability file at ' + path)
   if (!entry.isFile() || entry.size > limit) throw invalid()
@@ -153,7 +152,7 @@ export class CapabilityStore {
     for (const filename of await filenames(path)) {
       const match = /^cap-([a-z][a-z0-9-]*)\.lock$/.exec(filename)
       if (!match) continue
-      const locked = await readManifestFile(join(path, filename)).catch((error: unknown) => {
+      const locked = await readManifestFile(join(path, filename), manifestSizeLimit + 65).catch((error: unknown) => {
         if (!missing(error)) throw error
       })
       if (locked === undefined) continue
