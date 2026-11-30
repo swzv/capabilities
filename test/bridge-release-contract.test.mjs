@@ -203,3 +203,13 @@ test('scoped runtime discovery distinguishes same named contributions', async (t
   assert.equal((await host.list('global'))[0].manifest.instructions, 'global')
   assert.equal((await host.list('project'))[0].manifest.instructions, 'project')
 })
+
+test('runtime discovery omits executable bindings and isolates returned metadata', async (t) => {
+  const { bridge, host } = await setup(t)
+  await bridge.load('project', 'extension', () => ({ contributions: [tool('echo', (value) => value)] }))
+  const [entry] = await host.list()
+  assert.equal(Object.hasOwn(entry, 'handler'), false)
+  entry.manifest.description = 'mutated'
+  assert.equal((await host.list())[0].manifest.description, 'fixture')
+  assert.equal(await host.invoke('echo', 'query'), 'query')
+})
