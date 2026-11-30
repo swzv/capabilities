@@ -25,3 +25,10 @@ test('subagents use their own registration namespace', async (t) => {
   assert.deepEqual(await host.invoke('writer', 'task'), { delegated: 'task' })
   assert.equal(await host.invoke('printer'), 'tool')
 })
+
+test('legacy subagent registrations still use the handlers map', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'writer', { kind: 'agent', handler: 'legacy' })
+  const host = runtime(store, { handlers: new Map([['legacy', (input) => ({ legacy: input })]]) })
+  assert.deepEqual(await host.invoke('writer', 23), { legacy: 23 })
+})
