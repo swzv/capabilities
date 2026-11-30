@@ -56,6 +56,10 @@ Only load trusted executable plugins. `authorizeLoad` runs before the factory or
 
 ## Node.js module reloads
 
+Hosts can opt into a read-only capability scope with `new CapabilityStore({ readOnlyScopes: ['project'] })`. Its store methods allow discovery and reject writes, installs, and removals for that scope. The bridge's live plugin registrations remain under host policy.
+
+Keep the roots and ancestor directories stable when calling store methods across a filesystem trust boundary. Give a separate writer access only through a broker or OS isolation that can bind operations to an authorized directory. The in-process store respects the host's filesystem access.
+
 `modulePlugin` loads a host-selected `.mjs` path or local file URL through a fresh entry URL each generation. For changes to relative dependencies, ship a self-contained bundle or reload with a loader pointed at a new version directory. Shared dependencies retain their Node module identity. Dispose releases plugin-owned resources, and Node retains its ESM cache. [Lifecycle research](docs/research/in-process-plugin-lifecycle.md)
 
 `manifestPlugin(firstPath, ...otherPaths)` rereads the selected JSON manifests when the host requests a reload. The complete group is validated before it replaces the previous generation. Live registrations take precedence over stored manifests with the same ID and scope. Project scope otherwise resolves before global scope.

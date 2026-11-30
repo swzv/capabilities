@@ -27,6 +27,10 @@ Each scope has one installed version per ID. A lock file named `cap-<id>.lock` c
 
 ## Execution and authorization
 
+Runtime discovery loads only the explicitly selected scope. Explicit global plans and invocations load the global scope alone. Project and mixed plans can still resolve allowed global dependencies.
+
+Local catalog and store discovery accept up to 4,096 entries in a directory and up to 8 MiB of manifest or lock data per catalog or store. The response encoder enforces its byte cap while encoding each value.
+
 The host chooses the project root. An unscoped invocation resolves a project installation first. A global command, workflow, or hook can reference only global steps. Project steps resolve project first, then global. Dispatch runs matching global hooks before matching project hooks, in ascending ID order within each scope. Hooks are invoked only through dispatch and cannot be nested as steps.
 
 A composition step is either a capability ID or an object with `capability` and an optional `input`. Input defaults to `original`, which passes the composition's input. The `previous` selector passes the previous step's output or `null` for the first step. The `none` selector passes `null`. The composition returns every ordered step output by default or with `result: "all"`. Use `result: "last"` to return the final step's output directly.
