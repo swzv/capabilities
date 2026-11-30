@@ -33,3 +33,8 @@ test('MCP prompt bindings accept string arguments', async (t) => {
   const prompt = mcpHandler(binding({ operation: 'prompt', name: 'welcome', protocol: 'legacy' }))
   assert.equal((await prompt({ name: 'friend' }, {}, invocation)).messages[0].content.text, 'Hello, friend')
 })
+
+test('MCP prompts reject numeric arguments before opening a server', async (t) => {
+  const prompt = mcpHandler(binding({ operation: 'prompt', name: 'welcome' }))
+  await assert.rejects(prompt({ name: 3 }, {}, invocation), /arguments must be strings/)
+})
