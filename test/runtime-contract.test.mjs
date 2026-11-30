@@ -13,3 +13,15 @@ test('host handlers receive the frozen approved identity', async (t) => {
   }]]) })
   assert.deepEqual(await host.invoke('echo', 'message'), ['message', 'echo', installed.root, installed.digest, 'echo'])
 })
+
+test('subagents use their own registration namespace', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'writer', { kind: 'agent', handler: 'shared' })
+  await declare(store, 'printer', { kind: 'tool', handler: 'shared' })
+  const host = runtime(store, {
+    handlers: new Map([['shared', () => 'tool']]),
+    agents: new Map([['shared', (input) => ({ delegated: input })]]),
+  })
+  assert.deepEqual(await host.invoke('writer', 'task'), { delegated: 'task' })
+  assert.equal(await host.invoke('printer'), 'tool')
+})
