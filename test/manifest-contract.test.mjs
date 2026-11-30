@@ -78,3 +78,8 @@ test("workflow steps reject undeclared extra properties", () => {
 test("compositions reject unknown output projections", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"command","steps":["review"],"result":"first", instructions: undefined })), { message: "Invalid composition result" })
 })
+
+test('maximum length portable identifiers are accepted', () => {
+  const id = 'a' + '-'.repeat(62)
+  assert.equal(parseManifest(manifest(id)).id, id)
+})
