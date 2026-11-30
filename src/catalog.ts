@@ -1,10 +1,10 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { writeAtomic } from './atomic-file.js'
-import { id, manifestSizeLimit, version, type Manifest } from './manifest.js'
+import { homepage, id, manifestSizeLimit, version, type Manifest } from './manifest.js'
 import { readManifestFile, Registry, registryFilename, release, type Release } from './store.js'
 
-export type CatalogEntry = Pick<Manifest, 'id' | 'version' | 'kind' | 'description'> & { digest: string }
+export type CatalogEntry = Pick<Manifest, 'id' | 'version' | 'kind' | 'description' | 'homepage'> & { digest: string }
 export type CatalogIndex = { format: 1; name: string; releases: CatalogEntry[] }
 
 const indexLimit = 1024 * 1024
@@ -29,13 +29,14 @@ function parseIndex(source: string): CatalogIndex {
     if (!object(entry) || !id(entry.id) || !version(entry.version)
       || typeof entry.kind !== 'string' || !kinds.has(entry.kind)
       || typeof entry.description !== 'string' || !entry.description.trim()
+      || (entry.homepage !== undefined && !homepage(entry.homepage))
       || typeof entry.digest !== 'string' || !/^[0-9a-f]{64}$/.test(entry.digest)) {
       throw new Error('Invalid catalog release')
     }
     const key = registryFilename(entry.id, entry.version)
     if (entries.has(key)) throw new Error('Duplicate catalog release')
     entries.set(key, { id: entry.id, version: entry.version, kind: entry.kind as Manifest['kind'],
-      description: entry.description, digest: entry.digest })
+      description: entry.description, digest: entry.digest, ...(entry.homepage ? { homepage: entry.homepage } : {}) })
   }
   return { format: 1, name: data.name, releases: [...entries.values()] }
 }
@@ -98,15 +99,17 @@ export class Catalog {
     if (actual.digest !== entry.digest) throw new Error('Catalog release digest mismatch')
     const { manifest } = actual
     if (manifest.id !== name || manifest.version !== pin || manifest.kind !== entry.kind
-      || manifest.description !== entry.description) throw new Error('Catalog release metadata mismatch')
+      || manifest.description !== entry.description || manifest.homepage !== entry.homepage) {
+      throw new Error('Catalog release metadata mismatch')
+    }
     return { ...actual, source }
   }
 }
 
 export async function buildCatalog(directory: string, name: string): Promise<CatalogIndex> {
   const registry = new Registry(directory)
-  const releases = (await registry.list()).map(({ manifest: { id, version, kind, description }, digest }) =>
-    ({ id, version, kind, description, digest }))
+  const releases = (await registry.list()).map(({ manifest: { id, version, kind, description, homepage }, digest }) =>
+    ({ id, version, kind, description, homepage, digest }))
   const text = JSON.stringify({ format: 1, name, releases }, null, 2) + '\n'
   if (Buffer.byteLength(text) > indexLimit) throw new Error('Catalog index exceeds the byte limit')
   const index = parseIndex(text)

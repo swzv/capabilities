@@ -7,6 +7,7 @@ type Metadata = {
   id: string
   version: string
   description: string
+  homepage?: string
   markers?: string[]
 }
 
@@ -27,6 +28,16 @@ export function id(value: unknown): value is string {
 
 export function version(value: unknown): value is string {
   return typeof value === 'string' && /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}$/.test(value)
+}
+
+export function homepage(value: unknown): value is string {
+  if (typeof value !== 'string' || value !== value.trim()) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password
+  } catch {
+    return false
+  }
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -61,11 +72,12 @@ export function parseManifest(source: string): Manifest {
     throw new Error('Invalid manifest JSON')
   }
   if (!record(value) || value.format !== 1 || !id(value.id) || !version(value.version)
-    || !nonempty(value.description) || (value.markers !== undefined && !strings(value.markers, marker))) {
+    || !nonempty(value.description) || (value.homepage !== undefined && !homepage(value.homepage))
+    || (value.markers !== undefined && !strings(value.markers, marker))) {
     throw new Error('Invalid capability metadata')
   }
 
-  const allowed = new Set(['format', 'id', 'version', 'description', 'markers', 'kind'])
+  const allowed = new Set(['format', 'id', 'version', 'description', 'homepage', 'markers', 'kind'])
   switch (value.kind) {
     case 'skill':
       if (!nonempty(value.instructions)) throw new Error('A skill requires instructions')
