@@ -17,3 +17,7 @@ function files(root, authorize = () => true, maxBytes) {
 test('workspace paths reject parent traversal', () => {
   assert.throws(() => workspacePath("../outside.txt"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject embedded parent traversal', () => {
+  assert.throws(() => workspacePath("docs/../outside.txt"), { message: 'Invalid workspace path' })
+})
