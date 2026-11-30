@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline/promises'
-import { CapabilityStore, Registry, Runtime } from './index.js'
+import { CapabilityStore, Registry, Runtime, type Json } from './index.js'
 import { readManifestFile } from './store.js'
 
 const help = `Usage: tink-capabilities <command>
@@ -16,11 +16,22 @@ const help = `Usage: tink-capabilities <command>
   reshape create <manifest.json>
   reshape install <registry-directory> <id> <version> <sha256>
   reshape remove <id>
-  run <global|project> <id>
-  dispatch <event>
+  run <global|project> <id> [--input <payload.json>]
+  dispatch <event> [--input <payload.json>]
 
 Setup manages ~/.capabilities/global. Reshape uses .capabilities/project in the current directory.
 Run and dispatch ask for terminal approval. Host tools and agents are registered through the SDK.`
+
+async function invocationInput(args: string[]): Promise<Json> {
+  if (args.length === 0) return null
+  if (args.length !== 2 || args[0] !== '--input') throw new Error('Expected --input <payload.json>')
+  const source = await readManifestFile(args[1])
+  try {
+    return JSON.parse(source) as Json
+  } catch {
+    throw new Error('Invalid invocation input JSON')
+  }
+}
 
 async function main(args: string[]): Promise<unknown> {
   const [command, action, ...values] = args
@@ -49,9 +60,10 @@ async function main(args: string[]): Promise<unknown> {
     }
   }
 
-  const run = command === 'run' && (action === 'global' || action === 'project') && values.length === 1
-  const dispatch = command === 'dispatch' && action && values.length === 0
+  const run = command === 'run' && (action === 'global' || action === 'project') && values.length > 0
+  const dispatch = command === 'dispatch' && action
   if (run || dispatch) {
+    const input = await invocationInput(run ? values.slice(1) : values)
     if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error('Execution requires an interactive terminal')
     const prompt = createInterface({ input: process.stdin, output: process.stderr })
     const runtime = new Runtime(store, {
@@ -61,8 +73,8 @@ async function main(args: string[]): Promise<unknown> {
       },
     })
     try {
-      if (run) return await runtime.invoke(values[0], null, action)
-      return await runtime.dispatch(action)
+      if (run) return await runtime.invoke(values[0], input, action)
+      return await runtime.dispatch(action, input)
     } finally {
       prompt.close()
     }
