@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { constants } from 'node:fs'
-import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
+import { constants, type Dirent } from 'node:fs'
+import { lstat, mkdir, open, opendir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { id, isDigest, manifestSizeLimit, parseManifest, version, type Manifest, type Scope } from './manifest.js'
@@ -8,6 +8,8 @@ import { writeAtomic } from './atomic-file.js'
 
 export type Release = { manifest: Manifest; digest: string }
 export type Installed = Release & { scope: Scope; root: string }
+const directoryEntryLimit = 4096
+const catalogByteLimit = 8 * 1024 * 1024
 
 function missing(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT'
@@ -56,8 +58,18 @@ function versionOrder(value: string): string {
   return value.split('.').map((part) => part.padStart(9, '0')).join('')
 }
 
+async function readDirectory(path: string): Promise<Dirent[]> {
+  const entries: Dirent[] = []
+  const handle = await opendir(path)
+  for await (const entry of handle) {
+    if (entries.length >= directoryEntryLimit) throw new Error('Capability directory exceeds entry limit')
+    entries.push(entry)
+  }
+  return entries
+}
+
 async function filenames(path: string): Promise<string[]> {
-  return await directory(path, false) ? (await readdir(path)).sort() : []
+  return await directory(path, false) ? (await readDirectory(path)).map(({ name }) => name).sort() : []
 }
 
 export class Registry {
@@ -85,10 +97,13 @@ export class Registry {
 
   async list(): Promise<Release[]> {
     const entries: Release[] = []
+    let total = 0
     for (const filename of await filenames(this.path)) {
       const match = /^cap-([a-z][a-z0-9-]*)@([0-9.]+)\.json$/.exec(filename)
       if (!match || !id(match[1]) || !version(match[2])) continue
-      const { manifest, digest } = await this.get(match[1], match[2])
+      const { manifest, digest, source } = await this.get(match[1], match[2])
+      total += Buffer.byteLength(source, 'utf8')
+      if (total > catalogByteLimit) throw new Error('Capability registry exceeds aggregate byte limit')
       entries.push({ manifest, digest })
     }
     return entries
@@ -153,6 +168,7 @@ export class CapabilityStore {
     const path = await this.location(scope, false)
     if (!path) return []
     const entries: Installed[] = []
+    let total = 0
     for (const filename of await filenames(path)) {
       const match = /^cap-([a-z][a-z0-9-]*)\.lock$/.exec(filename)
       if (!match || !id(match[1])) continue
@@ -160,6 +176,8 @@ export class CapabilityStore {
         if (!missing(error)) throw error
       })
       if (locked === undefined) continue
+      total += Buffer.byteLength(locked, 'utf8')
+      if (total > catalogByteLimit) throw new Error('Capability store exceeds aggregate byte limit')
       const entry = release(locked.slice(65))
       if (locked[64] !== '\n' || locked.slice(0, 64) !== entry.digest || entry.manifest.id !== match[1]) {
         throw new Error(`Capability lock mismatch for ${match[1]}`)
@@ -171,7 +189,7 @@ export class CapabilityStore {
 
   async reshape(registry: Registry): Promise<Release[]> {
     const [global, project, releases, markers] = await Promise.all([
-      this.list('global'), this.list('project'), registry.list(), readdir(this.projectRoot, { withFileTypes: true }),
+      this.list('global'), this.list('project'), registry.list(), readDirectory(this.projectRoot),
     ])
     const installed = new Set([...global, ...project].map(({ manifest }) => manifest.id))
     const names = new Set(markers.filter((entry) => entry.isFile() || entry.isDirectory()).map((entry) => entry.name))
