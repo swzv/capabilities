@@ -4,6 +4,10 @@
   "description": "In-process agent bridge for live external capabilities",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/swzv/capabilities.git"
+  },
   "engines": {
     "node": ">=22.18"
   },
@@ -22,6 +26,7 @@
     "ADAPTERS.md",
     "CATALOG.md",
     "JSON.md",
+    "INSTALL.md",
     "examples/catalog",
     "docs/research/in-process-plugin-lifecycle.md",
     "docs/research/shell-framing-and-cancellation.md"
@@ -29,6 +34,7 @@
   "scripts": {
     "build": "node scripts/clean-build.mjs && tsc -p tsconfig.json",
     "test": "npm run build && node --test",
+    "test:package": "node scripts/check-package.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {
