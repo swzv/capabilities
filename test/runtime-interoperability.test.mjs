@@ -100,3 +100,8 @@ test('planning preserves deterministic order for hook scopes and IDs', async (t)
   assert.deepEqual((await host.planDispatch('save')).map(({ scope, id }) => [scope, id]),
     [['global','a-hook'],['global','shared'],['global','z-hook'],['project','b-hook']])
 })
+
+test('planning an event with no matching hooks returns no approvals', async (t) => {
+  const { host } = await setup(t)
+  assert.deepEqual(await host.planDispatch('unregistered'), [])
+})
