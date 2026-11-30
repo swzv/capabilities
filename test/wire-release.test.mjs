@@ -224,3 +224,13 @@ test('wire special payload keys stay ordinary input data', async () => {
   const reply = await handleJsonRequest(host, '{"version":1,"op":"invoke","id":"review","input":{"__proto__":"data"}}')
   assert.equal(Object.getOwnPropertyDescriptor(reply.result, '__proto__').value, 'data')
 })
+
+test('wire preview strips private roots handlers and secret names', async () => {
+  const host = { plan: async () => [{ id: 'review', version: '1.0.0', scope: 'project', kind: 'tool',
+    digest: 'a'.repeat(64), root: 'private', handler: 'internal', secrets: ['TOKEN'],
+    plugin: { id: 'plugin', revision: 'revision', root: 'private' },
+  }] }
+  const entry = (await handleJsonRequest(host, text('plan', { id: 'review' }))).result[0]
+  assert.deepEqual(Object.keys(entry).sort(), ['digest', 'id', 'kind', 'plugin', 'scope', 'version'])
+  assert.deepEqual(entry.plugin, { id: 'plugin', revision: 'revision' })
+})
