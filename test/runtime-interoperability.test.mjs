@@ -330,3 +330,13 @@ test('bridge close discards a generation prepared by a pending loader', async (t
   assert.equal(disposed, true)
   assert.deepEqual(bridge.list(), [])
 })
+
+test('bridge close prevents a pending approval from starting a factory', async (t) => {
+  const approval = Promise.withResolvers()
+  const { bridge } = await setup(t, { authorizeLoad: () => approval.promise })
+  const load = bridge.load('project', 'late', () => assert.fail('closed plugin factory ran'))
+  const close = bridge.close()
+  approval.resolve(true)
+  await assert.rejects(load, /Bridge is closed/)
+  await close
+})
