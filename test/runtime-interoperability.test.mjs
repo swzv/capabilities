@@ -288,3 +288,26 @@ test('bridge close is idempotent and removes every active scope', async (t) => {
   assert.deepEqual(bridge.list(), [])
   await closing
 })
+
+test('bridge close waits for ongoing calls and asynchronous disposal', async (t) => {
+  const { bridge, host } = await setup(t)
+  const started = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const disposal = Promise.withResolvers()
+  let closed = false
+  await bridge.load('project', 'extension', () => ({
+    contributions: [tool('read', async () => { started.resolve(); await finish.promise; return 'done' })],
+    dispose: () => disposal.promise,
+  }))
+  const call = host.invoke('read')
+  await started.promise
+  const close = bridge.close().then(() => { closed = true })
+  await assert.rejects(host.invoke('read'), { code: 'not-found' })
+  assert.equal(closed, false)
+  finish.resolve()
+  assert.equal(await call, 'done')
+  assert.equal(closed, false)
+  disposal.resolve()
+  await close
+  assert.equal(closed, true)
+})
