@@ -42,3 +42,7 @@ test("format one rejects unknown capability kinds", () => {
 test("unknown manifest fields fail closed", () => {
   assert.throws(() => parseManifest(manifest('review', { "executable":"program" })), { message: "Unknown manifest property" })
 })
+
+test("registry markers reject directory separators", () => {
+  assert.throws(() => parseManifest(manifest('review', { "markers":["docs/guide"] })), { message: "Invalid capability metadata" })
+})
