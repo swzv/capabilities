@@ -154,3 +154,11 @@ test('workspace operations reject linked parent directories', async (t) => {
   await assert.rejects(read('linked/notes.txt'), /crosses a link/)
   await assert.rejects(write('linked/new.txt', 'wrong'), /crosses a link/)
 })
+
+test('workspace reads reject hard links to outside files', async (t) => {
+  const { root, workspace } = await project(t)
+  const outside = join(root, 'outside.txt')
+  await writeFile(outside, 'outside')
+  await link(outside, join(workspace, 'linked.txt'))
+  await assert.rejects(files(workspace).read('linked.txt'), /without links/)
+})
