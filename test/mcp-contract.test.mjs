@@ -17,3 +17,9 @@ test('MCP automatic negotiation supports legacy servers', async (t) => {
   const result = await mcpHandler(binding())(null, {}, invocation)
   assert.deepEqual(JSON.parse(result.content[0].text), {})
 })
+
+test('MCP streamable HTTP reaches approved loopback endpoints', async (t) => {
+  const endpoint = await http(t)
+  const result = await mcpHandler(binding({ endpoint, protocol: 'legacy' }))({ message: 'via http' }, {}, invocation)
+  assert.deepEqual(JSON.parse(result.content[0].text), { message: 'via http' })
+})
