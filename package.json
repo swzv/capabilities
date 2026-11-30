@@ -22,7 +22,7 @@
     "ADAPTERS.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/clean-build.mjs && tsc -p tsconfig.json",
     "test": "npm run build && node --test",
     "prepack": "npm run build"
   },
