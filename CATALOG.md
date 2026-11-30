@@ -7,8 +7,8 @@ A Capability Catalog is a versioned JSON index alongside a directory of portable
 Copy [the starter catalog](examples/catalog) into `docs/catalog` in your GitHub repository. Add any valid [capability manifest](SPEC.md) to it through the CLI, then rebuild the index.
 
 ```sh
-tink-capabilities registry add ./docs/catalog ./my-skill.json
-tink-capabilities catalog build ./docs/catalog "My Capability Catalog"
+capable registry add ./docs/catalog ./my-skill.json
+capable catalog build ./docs/catalog "My Capability Catalog"
 ```
 
 Commit the directory, including its `.gitattributes`. The `cap-*.json -text` rule preserves the exact bytes Git stores for release files so line-ending conversion cannot change their digests.
@@ -20,8 +20,8 @@ Keep released manifest files unchanged once published. To update one, bump its v
 ## Browse and install
 
 ```sh
-tink-capabilities catalog list "https://OWNER.github.io/REPO/catalog/catalog.json"
-tink-capabilities catalog install project "https://OWNER.github.io/REPO/catalog/catalog.json" review-notes 1.0.0 YOUR_SHA256
+capable catalog list "https://OWNER.github.io/REPO/catalog/catalog.json"
+capable catalog install project "https://OWNER.github.io/REPO/catalog/catalog.json" review-notes 1.0.0 YOUR_SHA256
 ```
 
 Copy the digest from the release you intend to install. Use `global` for your global scope, or use a local path to `catalog.json` to try the same commands before publishing. A digest identifies particular bytes. Choose catalog publishers you trust.

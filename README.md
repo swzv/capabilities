@@ -8,9 +8,9 @@ Tink Capabilities is an in-process bridge for agent skills, tools, commands, cal
 
 ## Quick start
 
-Requires Node.js 22.18 or later. From this repository, run `npm ci` and `npm run build`. The examples use `node dist/cli.js`. A package installation also exposes the `tink-capabilities` command.
+Requires Node.js 22.18 or later. The package exposes the `capable` command. To use it from this checkout, run `npm ci`, `npm run build`, and `npm link`.
 
-To try the quick start, save this example as `review.json` in the root of this repository. From a different project, invoke the CLI by its absolute path or use the installed `tink-capabilities` command.
+To try the quick start, save this example as `review.json` in your project directory.
 
 ```json
 {
@@ -25,10 +25,10 @@ To try the quick start, save this example as `review.json` in the root of this r
 ```
 
 ```sh
-node dist/cli.js registry add ./registry review.json
-node dist/cli.js reshape suggest ./registry
-node dist/cli.js reshape install ./registry review 1.0.0 YOUR_SHA256
-node dist/cli.js run project review
+capable registry add ./registry review.json
+capable reshape suggest ./registry
+capable reshape install ./registry review 1.0.0 YOUR_SHA256
+capable run project review
 ```
 
 Use the digest returned by `registry add` or `reshape suggest`. `setup list`, `setup install`, and `setup create` manage the global scope. Use `reshape create <manifest.json>` to add a new capability directly to the current project, including a manifest written by an agent and reviewed by the user. Use `reshape list` to review installed project manifests. The CLI asks for terminal approval on `run` and `dispatch`.

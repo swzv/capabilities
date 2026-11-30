@@ -5,7 +5,7 @@ import type { Json } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { CapabilityStore, Registry, readManifestFile } from './store.js'
 
-const help = `Usage: tink-capabilities <command>
+const help = `Usage: capable <command>
 
   registry add <registry-directory> <manifest.json>
   registry list <registry-directory>
@@ -95,7 +95,7 @@ async function main(args: string[]): Promise<unknown> {
     }
   }
 
-  throw new Error('Invalid arguments. See tink-capabilities --help')
+  throw new Error('Invalid arguments. See capable --help')
 }
 
 try {
