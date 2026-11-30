@@ -12,3 +12,9 @@ test('scoped removal leaves the other installation intact', async (t) => {
   assert.equal((await store.list('global'))[0].manifest.id, 'review')
   assert.deepEqual(await store.list('project'), [])
 })
+
+test('removing a missing capability avoids creating scope directories', async (t) => {
+  const { store, workspace } = await project(t)
+  assert.equal(await store.remove('project', 'absent'), false)
+  assert.deepEqual(await readdir(workspace), [])
+})
