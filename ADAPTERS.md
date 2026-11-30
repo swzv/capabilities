@@ -9,7 +9,7 @@ const store = new CapabilityStore({ projectRoot: process.cwd() })
 const bridge = new AgentBridge(store, { authorizeLoad: approvePluginLoad })
 const runtime = new Runtime(store, { bridge, authorize: approveInvocation })
 
-const unsubscribe = bridge.subscribe(() => refreshAgentCatalog(bridge.list()))
+const unsubscribe = bridge.subscribe(async () => refreshAgentCatalog(await runtime.list()))
 
 await bridge.load('project', 'editor-plugin', modulePlugin(editorEntry))
 await runtime.invoke('edit-document', { document: 'draft' })
@@ -21,6 +21,10 @@ unsubscribe()
 ```
 
 `load` registers a host-selected factory. `reload` reruns that factory, or accepts a replacement loader. `remove` clears its active registration. A failed reload preserves the active generation. Calls already in progress finish with their original generation. A retired plugin can provide a `dispose` callback for its timers, listeners, or other resources.
+
+Call `await bridge.drain()` after removal or reload to wait for generations already retired when the call begins, including asynchronous disposal. Invoke it from host lifecycle code outside the plugin handlers and disposal callbacks it is waiting for.
+
+Use `runtime.list()` for the effective catalog across stored and live capabilities. Pass a scope to inspect that scope separately. `bridge.list()` lists live contributions and `bridge.listPlugins()` lists active plugin identities, including plugins that contribute no capabilities.
 
 ## External plugin contract
 
@@ -50,4 +54,4 @@ Only load trusted executable plugins. `authorizeLoad` runs before the factory or
 
 `modulePlugin` loads a host-selected `.mjs` file through a fresh entry URL each generation. For changes to relative dependencies, ship a self-contained bundle or reload with a loader pointed at a new version directory. Shared dependencies retain their Node module identity. Dispose releases plugin-owned resources, and Node retains its ESM cache. [Lifecycle research](docs/research/in-process-plugin-lifecycle.md)
 
-`manifestPlugin` rereads a JSON manifest when the host requests a reload. Live registrations take precedence over stored manifests with the same ID and scope. Project scope otherwise resolves before global scope.
+`manifestPlugin(firstPath, ...otherPaths)` rereads the selected JSON manifests when the host requests a reload. The complete group is validated before it replaces the previous generation. Live registrations take precedence over stored manifests with the same ID and scope. Project scope otherwise resolves before global scope.
