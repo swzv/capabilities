@@ -98,3 +98,12 @@ test('workspace writes deny creation before touching the filesystem', async (t) 
   await assert.rejects(files(workspace, () => false).write('notes.txt', 'hello'), /Workspace write denied/)
   assert.deepEqual(await readdir(workspace), [])
 })
+
+test('workspace writes default to create only', async (t) => {
+  const { workspace } = await project(t)
+  const { write } = files(workspace)
+  await write('notes.txt', 'first')
+  await assert.rejects(write('notes.txt', 'second'), { code: 'EEXIST' })
+  assert.deepEqual(await readdir(workspace), ['notes.txt'])
+  assert.equal(await readFile(join(workspace, 'notes.txt'), 'utf8'), 'first')
+})
