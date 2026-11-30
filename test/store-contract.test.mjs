@@ -60,3 +60,13 @@ test('registry reshaping respects an existing global installation', async (t) =>
   await writeFile(join(workspace, 'package.json'), '{}')
   assert.deepEqual(await store.reshape(registry), [])
 })
+
+test('CLI setup creates and removes global installations', async (t) => {
+  const { runCli, workspace } = await project(t)
+  await writeFile(join(workspace, 'cap.json'), manifest('review'))
+  const created = runCli('setup', 'create', 'cap.json')
+  assert.equal(created.status, 0, created.stderr)
+  assert.equal(JSON.parse(created.stdout).scope, 'global')
+  assert.deepEqual(JSON.parse(runCli('reshape', 'list').stdout), [])
+  assert.deepEqual(JSON.parse(runCli('setup', 'remove', 'review').stdout), { removed: true })
+})
