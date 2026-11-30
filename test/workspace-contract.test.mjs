@@ -65,3 +65,7 @@ test('workspace paths block nested environment variants', () => {
 test('workspace paths block Git metadata', () => {
   assert.throws(() => workspacePath("repo/.git/config"), { message: 'Protected workspace path' })
 })
+
+test('workspace paths block local capability controls', () => {
+  assert.throws(() => workspacePath(".capabilities/project/lock"), { message: 'Protected workspace path' })
+})
