@@ -41,3 +41,7 @@ test('workspace paths reject Windows alternate data streams', () => {
 test('workspace paths reject reserved Windows devices', () => {
   assert.throws(() => workspacePath("docs/CON.txt"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject superscript Windows device aliases', () => {
+  assert.throws(() => workspacePath("LPT².log"), { message: 'Invalid workspace path' })
+})
