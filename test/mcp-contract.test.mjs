@@ -79,3 +79,21 @@ test('MCP HTTP redirects do not reach another endpoint', async (t) => {
   await assert.rejects(operate(null, {}, invocation), /MCP request failed/)
   assert.equal(forwarded, 0)
 })
+
+test('MCP connector credentials use scoped runtime secrets', async (t) => {
+  const { store } = await project(t)
+  let requests = 0
+  const endpoint = await http(t, (request, response) => {
+    requests++
+    if (request.headers.authorization === 'Bearer hidden-token') return false
+    response.writeHead(401).end()
+    return true
+  })
+  await declare(store, 'echo', { kind: 'tool', handler: 'mcp-echo', secrets: ['MCP_TOKEN'] })
+  const host = runtime(store, {
+    secret: (_invocation, name) => name === 'MCP_TOKEN' ? 'hidden-token' : undefined,
+    handlers: new Map([['mcp-echo', mcpHandler(binding({ endpoint: { ...endpoint, bearerSecret: 'MCP_TOKEN' }, protocol: 'legacy' }))]]),
+  })
+  assert.deepEqual(await host.invoke('echo', { note: 'request' }), { ok: true })
+  assert.ok(requests >= 2)
+})
