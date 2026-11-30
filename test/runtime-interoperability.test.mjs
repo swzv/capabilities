@@ -163,3 +163,9 @@ test('aborted dispatch stops before checking hook registrations', async (t) => {
   store.list = () => assert.fail('cancelled hook touched storage')
   await assert.rejects(host.dispatch('save', null, { signal: aborted() }), { code: 'cancelled' })
 })
+
+test('cancellation stays sanitized through the JSON adapter', async (t) => {
+  const { host } = await setup(t)
+  const reply = await handleJsonRequest(host, '{"version":1,"op":"invoke","id":"read"}', { signal: aborted() })
+  assert.deepEqual(reply.error, { code: 'cancelled', message: 'Capability operation cancelled.' })
+})
