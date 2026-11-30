@@ -57,12 +57,19 @@ export class AgentBridge {
   }
 
   list(scope?: Scope): LiveCapability[] {
+    checkScope(scope)
     const capabilities: LiveCapability[] = []
     for (const plugin of this.active.values()) {
       if (scope !== undefined && plugin.identity.scope !== scope) continue
       for (const { handler: _handler, ...entry } of plugin.bindings) capabilities.push(structuredClone(entry))
     }
     return capabilities
+  }
+
+  listPlugins(scope?: Scope): PluginIdentity[] {
+    checkScope(scope)
+    return [...this.active.values()].map(({ identity }) => identity)
+      .filter((identity) => scope === undefined || identity.scope === scope)
   }
 
   subscribe(listener: ChangeListener): () => void {
@@ -176,6 +183,10 @@ export class AgentBridge {
 function pluginKey(scope: Scope, name: string): string {
   if ((scope !== 'global' && scope !== 'project') || !id(name)) throw new Error('Expected a plugin scope and ID')
   return scope + ':' + name
+}
+
+function checkScope(scope?: Scope): void {
+  if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
 }
 
 function prepare(contribution: PluginContribution, plugin: PluginIdentity): Binding {
