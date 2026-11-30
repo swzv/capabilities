@@ -31,9 +31,10 @@ export const acquireBridge = Symbol('acquire bridge snapshot')
 
 export class AgentBridge {
   private readonly active = new Map<string, ActivePlugin>()
-  private readonly updating = new Set<string>()
+  private readonly updating = new Map<string, Promise<void>>()
   private readonly listeners = new Set<ChangeListener>()
   private readonly draining = new Set<Promise<void>>()
+  private shutdown?: Promise<void>
 
   constructor(readonly store: CapabilityStore, private readonly policy: BridgePolicy) {}
 
@@ -82,6 +83,18 @@ export class AgentBridge {
     await Promise.all(this.draining)
   }
 
+  close(): Promise<void> {
+    if (this.shutdown) return this.shutdown
+    const pending = [...this.updating.values()]
+    this.shutdown = Promise.all(pending).then(() => this.drain())
+    for (const [key, plugin] of this.active) {
+      this.active.delete(key)
+      this.retire(plugin)
+      this.notify('remove', plugin.identity)
+    }
+    return this.shutdown
+  }
+
   [acquireBridge]() {
     const plugins = [...this.active.values()]
     for (const plugin of plugins) plugin.leases++
@@ -99,6 +112,7 @@ export class AgentBridge {
   }
 
   private async replace(scope: Scope, name: string, loader: PluginLoader | undefined, reload: boolean): Promise<PluginIdentity> {
+    if (this.shutdown) throw new Error('Bridge is closed')
     const key = pluginKey(scope, name)
     if (this.updating.has(key)) throw new Error('Plugin update in progress')
     const prior = this.active.get(key)
@@ -108,9 +122,11 @@ export class AgentBridge {
     if (typeof load !== 'function') throw new Error('Expected a plugin loader')
     const root = scope === 'global' ? this.store.globalRoot : this.store.projectRoot
     const identity = Object.freeze({ id: name, revision: randomUUID(), scope, root })
-    this.updating.add(key)
+    let finish!: () => void
+    this.updating.set(key, new Promise<void>((resolve) => { finish = resolve }))
     try {
       if (await this.policy.authorizeLoad(identity) !== true) throw new Error('Plugin load denied')
+      if (this.shutdown) throw new Error('Bridge is closed')
       const generation = await load(identity)
       const dispose = generation?.dispose
       if (dispose !== undefined && typeof dispose !== 'function') throw new Error('Expected a plugin disposal function')
@@ -119,6 +135,7 @@ export class AgentBridge {
         dispose: dispose?.bind(generation),
       }
       try {
+        if (this.shutdown) throw new Error('Bridge is closed')
         if (!Array.isArray(generation?.contributions)) throw new Error('Expected plugin contributions')
         const occupied = new Set<string>()
         for (const plugin of this.active.values()) {
@@ -141,6 +158,7 @@ export class AgentBridge {
       return identity
     } finally {
       this.updating.delete(key)
+      finish()
     }
   }
 
