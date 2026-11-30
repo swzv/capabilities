@@ -14,6 +14,7 @@ const help = `Usage: capable <command>
   registry list <registry-directory>
   catalog build <registry-directory> <name>
   catalog list <catalog.json path or URL>
+  catalog verify <catalog.json path or URL>
   catalog install <global|project> <catalog.json path or URL> <id> <version> <sha256>
   setup list
   setup create <manifest.json>
@@ -66,6 +67,7 @@ async function main(args: string[]): Promise<unknown> {
   if (command === 'catalog') {
     if (action === 'build' && values.length === 2) return buildCatalog(values[0], values[1])
     if (action === 'list' && values.length === 1) return new Catalog(values[0]).list()
+    if (action === 'verify' && values.length === 1) return new Catalog(values[0]).verify()
     if (action === 'install' && values.length === 5) {
       const [scope, source, name, pin, digest] = values
       if (scope !== 'global' && scope !== 'project') throw new Error('Expected a global or project scope')

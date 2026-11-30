@@ -85,9 +85,21 @@ export class Catalog {
   }
 
   async get(name: string, pin: string): Promise<Release & { source: string }> {
-    const filename = registryFilename(name, pin)
+    registryFilename(name, pin)
     const entry = (await this.list()).releases.find(({ id, version }) => id === name && version === pin)
     if (!entry) throw new Error('Release is absent from the catalog')
+    return this.readRelease(entry)
+  }
+
+  async verify(): Promise<CatalogIndex> {
+    const index = await this.list()
+    for (const entry of index.releases) await this.readRelease(entry)
+    return index
+  }
+
+  private async readRelease(entry: CatalogEntry): Promise<Release & { source: string }> {
+    const { id: name, version: pin } = entry
+    const filename = registryFilename(name, pin)
     const source = typeof this.index === 'string'
       ? await readManifestFile(join(dirname(this.index), filename))
       : await fetchText(new URL(filename, this.index), manifestSizeLimit)
