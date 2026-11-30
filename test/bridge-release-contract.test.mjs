@@ -166,3 +166,12 @@ test('new subscriptions do not receive previously queued notifications', async (
   await Promise.resolve()
   assert.deepEqual(received, [])
 })
+
+test('asynchronous listener failures are reported after the change commits', async (t) => {
+  const reported = Promise.withResolvers()
+  const { bridge } = await setup(t, { onChangeError: async (change, error) => reported.resolve([change.action, error.message]) })
+  bridge.subscribe(async () => { throw new Error('observer failed') })
+  const active = await bridge.load('project', 'active', () => ({ contributions: [] }))
+  assert.deepEqual(await reported.promise, ['load', 'observer failed'])
+  assert.equal(bridge.listPlugins()[0], active)
+})
