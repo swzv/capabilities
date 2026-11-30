@@ -42,3 +42,11 @@ test('verify returns catalog metadata without changing installed capabilities', 
   assert.deepEqual(await catalog.verify(), index)
   assert.deepEqual(await store.list('project'), [installed])
 })
+
+test('verify validates every version of a capability', async (t) => {
+  const { registry, source } = await setup(t)
+  await registry.add(manifest('review', { version: '2.0.0' }))
+  const rebuilt = await buildCatalog(registry.path, 'Versions')
+  assert.deepEqual((await new Catalog(source).verify()).releases, rebuilt.releases)
+  assert.equal(rebuilt.releases.length, 2)
+})
