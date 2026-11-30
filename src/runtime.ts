@@ -98,15 +98,20 @@ export class Runtime {
       }
 
       active.add(key)
-      const steps = manifest.steps.map((name) => {
+      const steps = manifest.steps.map((reference) => {
+        const name = typeof reference === 'string' ? reference : reference.capability
+        const input = typeof reference === 'string' ? 'original' : reference.input ?? 'original'
         const step = (scope === 'project' ? project.get(name) : undefined) ?? global.get(name)
         if (!step || step.manifest.kind === 'hook') throw new Error(`Invalid step ${name} in ${key}`)
-        return prepare(step)
+        return { run: prepare(step), input }
       })
       active.delete(key)
       return async (value) => {
         const outputs: Json[] = []
-        for (const step of steps) outputs.push(await step(value))
+        for (const { run, input } of steps) {
+          const data = input === 'original' ? value : input === 'previous' ? outputs.at(-1) ?? null : null
+          outputs.push(await run(data))
+        }
         return outputs
       }
     }

@@ -9,11 +9,13 @@ type Metadata = {
   markers?: string[]
 }
 
+export type Step = string | { capability: string; input?: 'original' | 'previous' | 'none' }
+
 export type Manifest = Metadata & (
   | { kind: 'skill'; instructions: string }
   | { kind: 'tool' | 'agent'; handler: string; secrets?: string[] }
-  | { kind: 'command' | 'workflow'; steps: string[] }
-  | { kind: 'hook'; event: string; steps: string[] }
+  | { kind: 'command' | 'workflow'; steps: Step[] }
+  | { kind: 'hook'; event: string; steps: Step[] }
 )
 
 export function id(value: unknown): value is string {
@@ -39,6 +41,12 @@ function strings(value: unknown, check: (item: unknown) => boolean): value is st
 function marker(value: unknown): boolean {
   return typeof value === 'string' && value.length <= 128 && /^[a-zA-Z0-9_.-]+$/.test(value)
     && !value.startsWith('..') && !value.endsWith('.')
+}
+
+function step(value: unknown): value is Step {
+  return id(value) || (record(value) && id(value.capability)
+    && (value.input === undefined || value.input === 'original' || value.input === 'previous' || value.input === 'none')
+    && Object.keys(value).every((key) => key === 'capability' || key === 'input'))
 }
 
 export function parseManifest(source: string): Manifest {
@@ -73,7 +81,7 @@ export function parseManifest(source: string): Manifest {
       // Hooks run the same ordered steps as commands and workflows.
     case 'command':
     case 'workflow':
-      if (!strings(value.steps, id) || value.steps.length === 0) throw new Error('Expected capability steps')
+      if (!Array.isArray(value.steps) || value.steps.length === 0 || !value.steps.every(step)) throw new Error('Expected capability steps')
       allowed.add('steps')
       break
     default:
