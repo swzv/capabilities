@@ -153,3 +153,18 @@ test('external skill files reload as data in the same runtime', async (t) => {
   await bridge.reload('project', 'skills')
   assert.deepEqual(await host.invoke('review'), { instructions: 'second' })
 })
+
+test('external ESM entry modules reload changed code in process', async (t) => {
+  const { store, workspace } = await project(t)
+  const path = join(workspace, 'plugin.mjs')
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  const source = (result) => 'export default () => ({ contributions: [{ manifest: ' +
+    JSON.stringify(declaration('echo', { kind: 'tool', handler: 'echo' })) + ', handler: () => ' + JSON.stringify(result) + ' }] })'
+  await writeFile(path, source('first'))
+  await bridge.load('project', 'external', modulePlugin(path))
+  assert.equal(await host.invoke('echo'), 'first')
+  await writeFile(path, source('second'))
+  await bridge.reload('project', 'external')
+  assert.equal(await host.invoke('echo'), 'second')
+})
