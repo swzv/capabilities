@@ -18,3 +18,11 @@ test('removing a missing capability avoids creating scope directories', async (t
   assert.equal(await store.remove('project', 'absent'), false)
   assert.deepEqual(await readdir(workspace), [])
 })
+
+test('registry discovery cannot install a mismatched release identity', async (t) => {
+  const { registry } = await project(t)
+  await registry.add(manifest('review'))
+  const path = join(registry.path, 'cap-review@1.0.0.json')
+  await writeFile(path, manifest('other'))
+  await assert.rejects(registry.get('review', '1.0.0'), /release identity mismatch/)
+})
