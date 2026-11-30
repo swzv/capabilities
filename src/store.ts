@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, readFile, readdir } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { id, parseManifest, version, type Manifest, type Scope } from './manifest.js'
@@ -110,6 +110,16 @@ export class CapabilityStore {
     const entry = await registry.get(name, pin)
     if (entry.digest !== digest) throw new Error('Registry release digest mismatch')
     return this.save(scope, entry.source, true)
+  }
+
+  async remove(scope: Scope, name: string): Promise<boolean> {
+    if (!id(name)) throw new Error('Expected a capability ID')
+    const path = await this.location(scope, false)
+    if (!path) return false
+    return unlink(join(path, `cap-${name}.lock`)).then(() => true, (error: unknown) => {
+      if (!missing(error)) throw error
+      return false
+    })
   }
 
   private async save(scope: Scope, source: string, replace: boolean): Promise<Installed> {
