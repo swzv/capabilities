@@ -182,3 +182,9 @@ test('busy plugin IDs reject overlapping reload or removal requests', async (t) 
   ready.resolve()
   await first
 })
+
+test('bridge and runtime reject different backing stores', async (t) => {
+  const { store, workspace } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  assert.throws(() => runtime(new CapabilityStore({ projectRoot: workspace }), { bridge }), /share the same store/)
+})
