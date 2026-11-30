@@ -213,3 +213,10 @@ test('runtime discovery omits executable bindings and isolates returned metadata
   assert.equal((await host.list())[0].manifest.description, 'fixture')
   assert.equal(await host.invoke('echo', 'query'), 'query')
 })
+
+test('runtime discovery sorts plugin and stored IDs together', async (t) => {
+  const { store, bridge, host } = await setup(t)
+  await store.create('project', manifest('middle'))
+  await bridge.load('global', 'extension', () => ({ contributions: [skill('z-last'), skill('a-first')] }))
+  assert.deepEqual((await host.list()).map(({ manifest }) => manifest.id), ['a-first', 'middle', 'z-last'])
+})
