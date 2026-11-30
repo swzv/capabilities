@@ -96,3 +96,12 @@ test('verify refuses hosted release redirects', async (t) => {
   await assert.rejects(new Catalog(url).verify(), /fetch failed/)
   assert.deepEqual(requests, ['/catalog.json', '/' + releaseName('review')])
 })
+
+test('verify enforces release response byte limits', async (t) => {
+  const { index } = await setup(t)
+  const { url } = await serve(t, new Map([
+    ['/catalog.json', JSON.stringify(index)],
+    ['/' + releaseName('review'), Buffer.alloc(256 * 1024 + 1, 32)],
+  ]))
+  await assert.rejects(new Catalog(url).verify(), /exceeds the byte limit/)
+})
