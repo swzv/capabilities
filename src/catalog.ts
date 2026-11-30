@@ -1,0 +1,116 @@
+import { mkdir } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { writeAtomic } from './atomic-file.js'
+import { id, manifestSizeLimit, version, type Manifest } from './manifest.js'
+import { readManifestFile, Registry, registryFilename, release, type Release } from './store.js'
+
+export type CatalogEntry = Pick<Manifest, 'id' | 'version' | 'kind' | 'description'> & { digest: string }
+export type CatalogIndex = { format: 1; name: string; releases: CatalogEntry[] }
+
+const indexLimit = 1024 * 1024
+const kinds = new Set<string>(['tool', 'skill', 'command', 'agent', 'workflow', 'hook'])
+
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function parseIndex(source: string): CatalogIndex {
+  let data: unknown
+  try {
+    data = JSON.parse(source)
+  } catch {
+    throw new Error('Invalid catalog JSON')
+  }
+  if (!object(data) || data.format !== 1 || typeof data.name !== 'string' || !data.name.trim()
+    || data.name.length > 120 || !Array.isArray(data.releases)) throw new Error('Invalid catalog index')
+
+  const entries = new Map<string, CatalogEntry>()
+  for (const entry of data.releases) {
+    if (!object(entry) || !id(entry.id) || !version(entry.version)
+      || typeof entry.kind !== 'string' || !kinds.has(entry.kind)
+      || typeof entry.description !== 'string' || !entry.description.trim()
+      || typeof entry.digest !== 'string' || !/^[0-9a-f]{64}$/.test(entry.digest)) {
+      throw new Error('Invalid catalog release')
+    }
+    const key = registryFilename(entry.id, entry.version)
+    if (entries.has(key)) throw new Error('Duplicate catalog release')
+    entries.set(key, { id: entry.id, version: entry.version, kind: entry.kind as Manifest['kind'],
+      description: entry.description, digest: entry.digest })
+  }
+  return { format: 1, name: data.name, releases: [...entries.values()] }
+}
+
+async function fetchText(url: URL, limit: number): Promise<string> {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) })
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw new Error('Catalog request failed with HTTP ' + response.status)
+  }
+  const reader = response.body.getReader()
+  const bytes = []
+  let total = 0
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > limit) throw new Error('Catalog response exceeds the byte limit')
+      bytes.push(value)
+    }
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(bytes, total))
+  } finally {
+    await reader.cancel()
+  }
+}
+
+export class Catalog {
+  private readonly index: string | URL
+
+  constructor(source: string) {
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) {
+      this.index = resolve(source)
+      return
+    }
+    const url = new URL(source)
+    const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
+    if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))
+      || url.username || url.password || url.search || url.hash || url.pathname.endsWith('/')) {
+      throw new Error('Expected a public HTTPS catalog index URL or an HTTP loopback URL')
+    }
+    this.index = url
+  }
+
+  async list(): Promise<CatalogIndex> {
+    const text = typeof this.index === 'string'
+      ? await readManifestFile(this.index, indexLimit)
+      : await fetchText(this.index, indexLimit)
+    return parseIndex(text)
+  }
+
+  async get(name: string, pin: string): Promise<Release & { source: string }> {
+    const filename = registryFilename(name, pin)
+    const entry = (await this.list()).releases.find(({ id, version }) => id === name && version === pin)
+    if (!entry) throw new Error('Release is absent from the catalog')
+    const source = typeof this.index === 'string'
+      ? await readManifestFile(join(dirname(this.index), filename))
+      : await fetchText(new URL(filename, this.index), manifestSizeLimit)
+    const actual = release(source)
+    if (actual.digest !== entry.digest) throw new Error('Catalog release digest mismatch')
+    const { manifest } = actual
+    if (manifest.id !== name || manifest.version !== pin || manifest.kind !== entry.kind
+      || manifest.description !== entry.description) throw new Error('Catalog release metadata mismatch')
+    return { ...actual, source }
+  }
+}
+
+export async function buildCatalog(directory: string, name: string): Promise<CatalogIndex> {
+  const registry = new Registry(directory)
+  const releases = (await registry.list()).map(({ manifest: { id, version, kind, description }, digest }) =>
+    ({ id, version, kind, description, digest }))
+  const text = JSON.stringify({ format: 1, name, releases }, null, 2) + '\n'
+  if (Buffer.byteLength(text) > indexLimit) throw new Error('Catalog index exceeds the byte limit')
+  const index = parseIndex(text)
+  await mkdir(registry.path, { recursive: true })
+  await writeAtomic(join(registry.path, 'catalog.json'), text, true)
+  return index
+}
