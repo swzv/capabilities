@@ -377,3 +377,10 @@ test('module source helpers reject caller-supplied URL fragments', async (t) => 
   url.hash = 'old'
   assert.throws(() => modulePlugin(url), /Expected a local file URL/)
 })
+
+test('module source helpers reject caller-supplied URL queries', async (t) => {
+  const { workspace } = await project(t)
+  const url = pathToFileURL(join(workspace, 'entry.mjs'))
+  url.searchParams.set('revision', 'existing')
+  assert.throws(() => modulePlugin(url), /Expected a local file URL/)
+})
