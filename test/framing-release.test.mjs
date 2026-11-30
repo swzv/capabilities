@@ -109,3 +109,14 @@ test('line mode uses separate host options for every valid frame', async (t) => 
   assert.deepEqual(codes(value), ['ok', 'invalid-request', 'ok'])
   assert.equal(optionsCalls, 3)
 })
+
+test('line mode does not consume another chunk before its response is requested', async (t) => {
+  let read = 0
+  async function* source() { read++; yield Buffer.from(info + '\n'); read++; yield Buffer.from(info + '\n') }
+  const iterable = handleJsonLines(host, source())
+  assert.equal((await iterable.next()).value.ok, true)
+  assert.equal(read, 1)
+  assert.equal((await iterable.next()).value.ok, true)
+  assert.equal(read, 2)
+  assert.equal((await iterable.next()).done, true)
+})
