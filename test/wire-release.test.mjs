@@ -214,3 +214,13 @@ test('wire preserves falsy approval payload values', async () => {
     assert.equal((await handleJsonRequest(host, text('invoke', { id: 'review', input }))).result, input)
   }
 })
+
+test('wire special payload keys stay ordinary input data', async () => {
+  const host = { invoke: async (_id, value) => {
+    assert.equal(Object.hasOwn(value, '__proto__'), true)
+    assert.equal(Object.getPrototypeOf(value), Object.prototype)
+    return value
+  } }
+  const reply = await handleJsonRequest(host, '{"version":1,"op":"invoke","id":"review","input":{"__proto__":"data"}}')
+  assert.equal(Object.getOwnPropertyDescriptor(reply.result, '__proto__').value, 'data')
+})
