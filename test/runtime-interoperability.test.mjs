@@ -47,3 +47,11 @@ test('planning global workflows resolves only global steps', async (t) => {
   const step = (await host.plan('build'))[1]
   assert.deepEqual([step.scope, step.digest], ['global', original.digest])
 })
+
+test('planning project workflows can resolve global fallback steps', async (t) => {
+  const { store, host } = await setup(t)
+  const global = await store.create('global', manifest('read'))
+  await declare(store, 'build', { kind: 'workflow', steps: ['read'] })
+  const step = (await host.plan('build'))[1]
+  assert.equal(step.digest, global.digest)
+})
