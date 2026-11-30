@@ -169,3 +169,16 @@ test('cancellation stays sanitized through the JSON adapter', async (t) => {
   const reply = await handleJsonRequest(host, '{"version":1,"op":"invoke","id":"read"}', { signal: aborted() })
   assert.deepEqual(reply.error, { code: 'cancelled', message: 'Capability operation cancelled.' })
 })
+
+test('cancellation is checked after capability storage lookup', async (t) => {
+  const { store, host } = await setup(t)
+  await store.create('project', manifest('read'))
+  const controller = new AbortController()
+  const read = store.list.bind(store)
+  store.list = async (scope) => {
+    const entries = await read(scope)
+    controller.abort()
+    return entries
+  }
+  await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
+})
