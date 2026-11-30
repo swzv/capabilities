@@ -83,3 +83,10 @@ test('planning missing capabilities returns a typed not found error', async (t) 
   const { host } = await setup(t)
   await assert.rejects(host.plan('missing'), { code: 'not-found' })
 })
+
+test('planning a hook requires the event entry point', async (t) => {
+  const { store, host } = await setup(t)
+  await store.create('project', manifest('read'))
+  await declare(store, 'on-save', { kind: 'hook', event: 'save', steps: ['read'] })
+  await assert.rejects(host.plan('on-save'), /Dispatch the hook event/)
+})
