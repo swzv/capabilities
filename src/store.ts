@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { lstat, mkdir, readFile, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { id, parseManifest, version, type Manifest, type Scope } from './manifest.js'
+import { writeAtomic } from './atomic-file.js'
 
 export type Release = { manifest: Manifest; digest: string }
 export type Installed = Release & { scope: Scope; root: string }
@@ -24,17 +25,6 @@ export async function readManifestFile(path: string): Promise<string> {
   const entry = await lstat(path)
   if (!entry.isFile() || entry.size > 256 * 1024 + 65) throw new Error(`Invalid capability file at ${path}`)
   return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(path))
-}
-
-async function write(path: string, source: string, replace: boolean): Promise<void> {
-  const temp = `${path}.${randomUUID()}.tmp`
-  await writeFile(temp, source, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
-  try {
-    if (replace) await rename(temp, path)
-    else await link(temp, path)
-  } finally {
-    await rm(temp, { force: true })
-  }
 }
 
 function release(source: string): Release {
@@ -65,7 +55,7 @@ export class Registry {
   async add(source: string): Promise<Release> {
     const entry = release(source)
     await directory(this.path, true)
-    await write(join(this.path, registryFilename(entry.manifest.id, entry.manifest.version)), source, false)
+    await writeAtomic(join(this.path, registryFilename(entry.manifest.id, entry.manifest.version)), source, false)
     return entry
   }
 
@@ -126,7 +116,7 @@ export class CapabilityStore {
     const entry = release(source)
     const path = await this.location(scope, true)
     if (!path) throw new Error('Capability store is unavailable')
-    await write(join(path, `cap-${entry.manifest.id}.lock`), `${entry.digest}\n${source}`, replace)
+    await writeAtomic(join(path, `cap-${entry.manifest.id}.lock`), `${entry.digest}\n${source}`, replace)
     return { ...entry, scope, root: this.root(scope) }
   }
 
