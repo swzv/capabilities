@@ -78,3 +78,8 @@ test('planning after reload exposes a different approval digest', async (t) => {
   await bridge.reload('project', 'extension')
   assert.notEqual((await host.plan('read'))[0].digest, before)
 })
+
+test('planning missing capabilities returns a typed not found error', async (t) => {
+  const { host } = await setup(t)
+  await assert.rejects(host.plan('missing'), { code: 'not-found' })
+})
