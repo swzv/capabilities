@@ -94,3 +94,8 @@ test('wire rejects list request id', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"list\",\"id\":\"skill\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects plan without an ID', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
