@@ -1,10 +1,14 @@
 import { id, record, type Json, type Scope } from './manifest.js'
-import { RuntimeError, type Runtime } from './runtime.js'
+import { RuntimeError, type Invocation, type RunOptions, type Runtime } from './runtime.js'
 
 export const jsonRequestLimit = 256 * 1024
 const jsonResponseLimit = 1024 * 1024
+const operations = ['info', 'list', 'plan', 'plan-event', 'invoke', 'dispatch']
 type Request =
+  | { op: 'info' }
   | { op: 'list'; scope?: Scope }
+  | { op: 'plan'; id: string; scope?: Scope }
+  | { op: 'plan-event'; event: string }
   | { op: 'invoke'; id: string; scope?: Scope; input: Json }
   | { op: 'dispatch'; event: string; input: Json }
 
@@ -54,7 +58,14 @@ function parse(source: string): Request | undefined {
   if (!record(value) || value.version !== 1) return
   const { op, scope } = value
   if (scope !== undefined && scope !== 'global' && scope !== 'project') return
+  if (op === 'info' && fields(value, ['version', 'op'])) return { op }
   if (op === 'list' && fields(value, ['version', 'op', 'scope'])) return { op, scope }
+  if (op === 'plan' && id(value.id) && fields(value, ['version', 'op', 'scope', 'id'])) {
+    return { op, id: value.id, scope }
+  }
+  if (op === 'plan-event' && id(value.event) && fields(value, ['version', 'op', 'event'])) {
+    return { op, event: value.event }
+  }
 
   const input = value.input === undefined ? null : value.input
   if (!jsonValue(input)) return
@@ -66,12 +77,19 @@ function parse(source: string): Request | undefined {
   }
 }
 
-export async function handleJsonRequest(runtime: Runtime, source: string): Promise<JsonResponse> {
+function describeApproval({ id, version, scope, kind, digest, plugin }: Invocation): Json {
+  return { id, version, scope, kind, digest, ...(plugin ? { plugin: { id: plugin.id, revision: plugin.revision } } : {}) }
+}
+
+export async function handleJsonRequest(runtime: Runtime, source: string, options?: RunOptions): Promise<JsonResponse> {
   const request = parse(source)
   if (!request) return jsonFailure('invalid-request')
   try {
     let result: Json
     switch (request.op) {
+      case 'info':
+        result = { protocol: 1, operations, maxRequestBytes: jsonRequestLimit, maxResponseBytes: jsonResponseLimit }
+        break
       case 'list':
         result = (await runtime.list(request.scope)).map(({ manifest, digest, scope, ...entry }) => ({
           id: manifest.id, version: manifest.version, kind: manifest.kind, description: manifest.description, digest, scope,
@@ -79,11 +97,17 @@ export async function handleJsonRequest(runtime: Runtime, source: string): Promi
           ...('plugin' in entry ? { plugin: { id: entry.plugin.id, revision: entry.plugin.revision } } : {}),
         }))
         break
+      case 'plan':
+        result = (await runtime.plan(request.id, request.scope)).map(describeApproval)
+        break
+      case 'plan-event':
+        result = (await runtime.planDispatch(request.event)).map(describeApproval)
+        break
       case 'invoke':
-        result = await runtime.invoke(request.id, request.input, request.scope)
+        result = await runtime.invoke(request.id, request.input, request.scope, options)
         break
       case 'dispatch':
-        result = await runtime.dispatch(request.event, request.input)
+        result = await runtime.dispatch(request.event, request.input, options)
         break
     }
     if (!jsonValue(result)) return jsonFailure('failed')
