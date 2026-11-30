@@ -64,3 +64,8 @@ test('wire rejects UTF8 byte order mark', async () => {
   const reply = await handleJsonRequest(noRuntime, "\uFEFF{\"version\":1,\"op\":\"info\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects info request scope', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"info\",\"scope\":\"project\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
