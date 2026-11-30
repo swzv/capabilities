@@ -43,11 +43,11 @@ export async function readManifestFile(path: string, limit = manifestSizeLimit):
   }
 }
 
-function release(source: string): Release {
+export function release(source: string): Release {
   return { manifest: parseManifest(source), digest: createHash('sha256').update(source, 'utf8').digest('hex') }
 }
 
-function registryFilename(name: string, pin: string): string {
+export function registryFilename(name: string, pin: string): string {
   if (!id(name) || !version(pin)) throw new Error('Expected a capability ID and exact version')
   return `cap-${name}@${pin}.json`
 }
@@ -121,13 +121,15 @@ export class CapabilityStore {
     return this.save(scope, source, false)
   }
 
-  async install(scope: Scope, registry: Registry, name: string, pin: string, digest: string): Promise<Installed> {
+  async install(scope: Scope, registry: Pick<Registry, 'get'>, name: string, pin: string, digest: string): Promise<Installed> {
     if (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) {
       throw new Error('Registry release digest mismatch: expected lowercase SHA-256')
     }
     const entry = await registry.get(name, pin)
-    if (entry.digest !== digest) throw new Error('Registry release digest mismatch')
-    return this.save(scope, entry.source, true)
+    const verified = release(entry.source)
+    if (verified.manifest.id !== name || verified.manifest.version !== pin) throw new Error('Registry release identity mismatch')
+    if (verified.digest !== digest) throw new Error('Registry release digest mismatch')
+    return this.save(scope, entry.source, true, verified)
   }
 
   async remove(scope: Scope, name: string): Promise<boolean> {
@@ -140,8 +142,7 @@ export class CapabilityStore {
     })
   }
 
-  private async save(scope: Scope, source: string, replace: boolean): Promise<Installed> {
-    const entry = release(source)
+  private async save(scope: Scope, source: string, replace: boolean, entry = release(source)): Promise<Installed> {
     const path = await this.location(scope, true)
     if (!path) throw new Error('Capability store is unavailable')
     await writeAtomic(join(path, `cap-${entry.manifest.id}.lock`), `${entry.digest}\n${source}`, replace)
