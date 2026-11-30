@@ -137,3 +137,9 @@ test('workspace writes enforce limits on UTF8 bytes', async (t) => {
   await assert.rejects(files(workspace, () => true, 3).write('notes.txt', '界字'), /exceeds size limit/)
   assert.deepEqual(await readdir(workspace), [])
 })
+
+test('workspace text reads reject invalid UTF8', async (t) => {
+  const { workspace } = await project(t)
+  await writeFile(join(workspace, 'binary.txt'), Uint8Array.from([255, 254]))
+  await assert.rejects(files(workspace).read('binary.txt'), { code: 'ERR_ENCODING_INVALID_ENCODED_DATA' })
+})
