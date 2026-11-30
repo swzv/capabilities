@@ -34,3 +34,7 @@ test("capabilities require a meaningful description", () => {
 test("skills require nonblank instruction content", () => {
   assert.throws(() => parseManifest(manifest('review', { instructions: "\n\t " })), { message: "A skill requires instructions" })
 })
+
+test("format one rejects unknown capability kinds", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"service" })), { message: "Unknown capability kind" })
+})
