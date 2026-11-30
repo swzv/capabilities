@@ -36,7 +36,7 @@ export function workspaceHandlers({ root, authorize, maxBytes = 256 * 1024 }: Wo
       let total = 0
       while (total <= maxBytes) {
         const { bytesRead } = await file.read(buffer, 0, Math.min(buffer.length, maxBytes + 1 - total))
-        if (bytesRead === 0) return { path, text: new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, total)) }
+        if (bytesRead === 0) return { path, text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks, total)) }
         chunks.push(Buffer.from(buffer.subarray(0, bytesRead)))
         total += bytesRead
       }
