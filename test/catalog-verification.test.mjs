@@ -63,3 +63,10 @@ test('verify fails when a referenced local release is missing', async (t) => {
   await writeFile(source, JSON.stringify(index))
   await assert.rejects(new Catalog(source).verify(), { code: 'ENOENT' })
 })
+
+test('verify checks declared publisher homepage against the manifest', async (t) => {
+  const { catalog, index, source } = await setup(t)
+  index.releases[0].homepage = 'https://example.com/other'
+  await writeFile(source, JSON.stringify(index))
+  await assert.rejects(catalog.verify(), /Catalog release metadata mismatch/)
+})
