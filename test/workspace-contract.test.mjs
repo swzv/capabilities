@@ -125,3 +125,9 @@ test('approved workspace replacements remove stale tail bytes', async (t) => {
   await write('notes.txt', 'new', true)
   assert.equal((await read('notes.txt')).text, 'new')
 })
+
+test('workspace reads enforce configured byte limits', async (t) => {
+  const { workspace } = await project(t)
+  await writeFile(join(workspace, 'notes.txt'), 'four')
+  await assert.rejects(files(workspace, () => true, 3).read('notes.txt'), /exceeds size limit/)
+})
