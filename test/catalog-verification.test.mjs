@@ -114,3 +114,11 @@ test('verify validates UTF8 release content before parsing or installing', async
   ]))
   await assert.rejects(new Catalog(url).verify(), { code: 'ERR_ENCODING_INVALID_ENCODED_DATA' })
 })
+
+test('shell catalog verify reports the versioned catalog with no install', async (t) => {
+  const { runCli, store, source, index } = await setup(t)
+  const result = runCli('catalog', 'verify', source)
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout), index)
+  assert.deepEqual(await store.list('project'), [])
+})
