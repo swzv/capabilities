@@ -24,6 +24,10 @@ unsubscribe()
 
 Call `await bridge.drain()` after removal or reload to wait for generations already retired when the call begins, including asynchronous disposal. Invoke it from host lifecycle code outside the plugin handlers and disposal callbacks it is waiting for.
 
+Call `await bridge.close()` to shut down the bridge. Active registrations disappear immediately. Pending plugin factories are prevented from publishing, and the promise waits for pending loads, leased handlers, and disposal. The runtime can still use stored declarations after closing the live bridge.
+
+Use `runtime.plan(id, scope)` or `runtime.planDispatch(event)` to inspect the distinct approval identities without invoking code or consulting authorization. Invocation and dispatch accept run options with an optional `signal`. Authorization callbacks, secret providers, and handlers receive that same signal. A running handler keeps its generation leased until it settles.
+
 Use `runtime.list()` for the effective catalog across stored and live capabilities. Pass a scope to inspect that scope separately. `bridge.list()` lists live contributions and `bridge.listPlugins()` lists active plugin identities, including plugins that contribute no capabilities.
 
 ## External plugin contract
@@ -52,6 +56,6 @@ Only load trusted executable plugins. `authorizeLoad` runs before the factory or
 
 ## Node.js module reloads
 
-`modulePlugin` loads a host-selected `.mjs` file through a fresh entry URL each generation. For changes to relative dependencies, ship a self-contained bundle or reload with a loader pointed at a new version directory. Shared dependencies retain their Node module identity. Dispose releases plugin-owned resources, and Node retains its ESM cache. [Lifecycle research](docs/research/in-process-plugin-lifecycle.md)
+`modulePlugin` loads a host-selected `.mjs` path or local file URL through a fresh entry URL each generation. For changes to relative dependencies, ship a self-contained bundle or reload with a loader pointed at a new version directory. Shared dependencies retain their Node module identity. Dispose releases plugin-owned resources, and Node retains its ESM cache. [Lifecycle research](docs/research/in-process-plugin-lifecycle.md)
 
 `manifestPlugin(firstPath, ...otherPaths)` rereads the selected JSON manifests when the host requests a reload. The complete group is validated before it replaces the previous generation. Live registrations take precedence over stored manifests with the same ID and scope. Project scope otherwise resolves before global scope.
