@@ -84,6 +84,18 @@ export class Catalog {
     return parseIndex(text)
   }
 
+  async search(query: string): Promise<CatalogIndex> {
+    const text = query.trim().toLowerCase()
+    if (!text || text.length > 160) throw new Error('Expected a catalog search query of 1 to 160 characters')
+    const terms = text.split(/\s+/)
+    const index = await this.list()
+    const releases = index.releases.filter(({ id, kind, description }) => {
+      const listing = [id, kind, description].join(' ').toLowerCase()
+      return terms.every((term) => listing.includes(term))
+    })
+    return { ...index, releases }
+  }
+
   async get(name: string, pin: string): Promise<Release & { source: string }> {
     registryFilename(name, pin)
     const entry = (await this.list()).releases.find(({ id, version }) => id === name && version === pin)

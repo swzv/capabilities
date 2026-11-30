@@ -22,11 +22,14 @@ Keep released manifest files unchanged once published. To update one, bump its v
 
 ```sh
 capable catalog list "https://OWNER.github.io/REPO/catalog/catalog.json"
+capable catalog search "https://OWNER.github.io/REPO/catalog/catalog.json" "review skill"
 capable catalog verify "https://OWNER.github.io/REPO/catalog/catalog.json"
 capable catalog install project "https://OWNER.github.io/REPO/catalog/catalog.json" review-notes 1.0.0 YOUR_SHA256
 ```
 
 Copy the digest from the release you intend to install. Use `global` for your global scope, or use a local path to `catalog.json` to try the same commands before publishing. A digest identifies particular bytes. Choose catalog publishers you trust.
+
+Search matches all query words case-insensitively across release IDs, kinds, and descriptions using the catalog index.
 
 Catalog installs add the declaration to the capability store. A tool or callable agent still needs a handler registered through its host. Authors can set `homepage` in the manifest to link to the external plugin's source or installation guide.
 
