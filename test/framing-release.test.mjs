@@ -179,8 +179,10 @@ test('line mode assembles heavily fragmented frames in a fixed buffer', async ()
 })
 
 test('persistent shell clients get replies before they close stdin', { timeout: 5000 }, async (t) => {
-  const { workspace } = await project(t)
-  const child = spawn(process.execPath, [cli, 'json', '--lines'], { cwd: workspace })
+  const { workspace, home } = await project(t)
+  const child = spawn(process.execPath, [cli, 'json', '--lines'], {
+    cwd: workspace, env: { ...process.env, HOME: home, USERPROFILE: home },
+  })
   const exited = once(child, 'exit')
   t.after(() => { if (child.exitCode === null) child.kill() })
   const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
