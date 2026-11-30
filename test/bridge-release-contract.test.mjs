@@ -220,3 +220,12 @@ test('runtime discovery sorts plugin and stored IDs together', async (t) => {
   await bridge.load('global', 'extension', () => ({ contributions: [skill('z-last'), skill('a-first')] }))
   assert.deepEqual((await host.list()).map(({ manifest }) => manifest.id), ['a-first', 'middle', 'z-last'])
 })
+
+test('plugin discovery includes active generations with no capabilities', async (t) => {
+  const { bridge } = await setup(t)
+  const background = await bridge.load('global', 'background', () => ({ contributions: [] }))
+  await bridge.load('project', 'foreground', () => ({ contributions: [] }))
+  assert.deepEqual(bridge.list(), [])
+  assert.deepEqual(bridge.listPlugins('global'), [background])
+  assert.equal(Object.isFrozen(background), true)
+})
