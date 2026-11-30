@@ -18,6 +18,7 @@ export type Handler = (input: Json, secrets: Readonly<Record<string, string>>, i
 export type Host = {
   authorize: (invocation: Invocation) => boolean | Promise<boolean>
   handlers?: ReadonlyMap<string, Handler>
+  agents?: ReadonlyMap<string, Handler>
   secret?: (invocation: Invocation, name: string) => string | undefined | Promise<string | undefined>
 }
 
@@ -31,11 +32,13 @@ export async function readDotEnvSecret(path: string, name: string): Promise<stri
 export class Runtime {
   private readonly authorize: Host['authorize']
   private readonly handlers: Map<string, Handler>
+  private readonly agents: Map<string, Handler>
   private readonly secret: Host['secret']
 
   constructor(private readonly store: CapabilityStore, host: Host) {
     this.authorize = host.authorize
     this.handlers = new Map(host.handlers)
+    this.agents = new Map(host.agents)
     this.secret = host.secret
   }
 
@@ -86,7 +89,9 @@ export class Runtime {
         return async () => ({ instructions: manifest.instructions })
       }
       if ('handler' in manifest) {
-        const call = this.handlers.get(manifest.handler)
+        const call = manifest.kind === 'agent'
+          ? this.agents.get(manifest.handler) ?? this.handlers.get(manifest.handler)
+          : this.handlers.get(manifest.handler)
         if (!call) throw new Error(`Missing host handler: ${manifest.handler}`)
         if (approval.secrets.length && !this.secret) throw new Error(`Secret provider unavailable for ${key}`)
         return (value) => this.callHandler(call, approval, value)
