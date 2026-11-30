@@ -124,3 +124,8 @@ test('wire rejects event plan without an event', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan-event\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects event plan with an invalid event', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan-event\",\"event\":\"on:save\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
