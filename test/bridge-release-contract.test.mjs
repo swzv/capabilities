@@ -229,3 +229,10 @@ test('plugin discovery includes active generations with no capabilities', async 
   assert.deepEqual(bridge.listPlugins('global'), [background])
   assert.equal(Object.isFrozen(background), true)
 })
+
+test('discovery APIs reject unknown scopes consistently', async (t) => {
+  const { bridge, host } = await setup(t)
+  assert.throws(() => bridge.list('workspace'), /Unknown capability scope/)
+  assert.throws(() => bridge.listPlugins('workspace'), /Unknown capability scope/)
+  await assert.rejects(host.list('workspace'), /Unknown capability scope/)
+})
