@@ -41,3 +41,7 @@ test('line mode processes multiple frames in a single chunk', async (t) => {
 test('line mode buffers requests until their delimiter arrives', async (t) => {
   assert.deepEqual(codes(await collect([info.slice(0, 5), info.slice(5), '\n'])), ['ok'])
 })
+
+test('line mode accepts CRLF separators split across chunks', async (t) => {
+  assert.deepEqual(codes(await collect([info + '\r', '\n', list + '\r', '\n'])), ['ok', 'ok'])
+})
