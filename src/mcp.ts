@@ -4,7 +4,7 @@ import type { Handler } from './runtime.js'
 
 export type { McpConnection, McpEndpoint } from './mcp-transport.js'
 
-type Operation = { operation: 'tool'; name: string }
+type Operation = { operation: 'tool'; name: string } | { operation: 'resource'; uri: string }
 export type McpBinding = McpConnection & Operation
 
 function argumentsObject(input: Json): Record<string, Json> | undefined {
@@ -20,13 +20,19 @@ function protocolOutput(value: unknown): Json {
 }
 
 export function mcpHandler(binding: McpBinding): Handler {
-  const { name } = binding
-  if (!name.trim()) throw new Error('Expected a nonempty MCP target')
+  const target = binding.operation === 'resource' ? binding.uri : binding.name
+  if (!target.trim()) throw new Error('Expected a nonempty MCP target')
   const connect = mcpConnection(binding)
+  if (binding.operation === 'resource') {
+    return async (input, secrets) => {
+      if (input !== null) throw new Error('An MCP resource takes no input')
+      return connect(secrets, async (client, timeout) => protocolOutput(await client.readResource({ uri: target }, { timeout })))
+    }
+  }
   return async (input, secrets) => {
     const params = argumentsObject(input)
     return connect(secrets, async (client, timeout) => {
-      const result = await client.callTool({ name, arguments: params }, { timeout })
+      const result = await client.callTool({ name: target, arguments: params }, { timeout })
       if (result.isError) throw new Error('MCP tool failed')
       return protocolOutput(result)
     })
