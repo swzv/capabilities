@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline/promises'
+import { Catalog, buildCatalog } from './catalog.js'
 import type { Json } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { CapabilityStore, Registry, readManifestFile } from './store.js'
@@ -8,6 +9,9 @@ const help = `Usage: tink-capabilities <command>
 
   registry add <registry-directory> <manifest.json>
   registry list <registry-directory>
+  catalog build <registry-directory> <name>
+  catalog list <catalog.json path or URL>
+  catalog install <global|project> <catalog.json path or URL> <id> <version> <sha256>
   setup list
   setup create <manifest.json>
   setup install <registry-directory> <id> <version> <sha256>
@@ -45,6 +49,16 @@ async function main(args: string[]): Promise<unknown> {
   if (command === 'registry') {
     if (action === 'add' && values.length === 2) return new Registry(values[0]).add(await readManifestFile(values[1]))
     if (action === 'list' && values.length === 1) return new Registry(values[0]).list()
+  }
+
+  if (command === 'catalog') {
+    if (action === 'build' && values.length === 2) return buildCatalog(values[0], values[1])
+    if (action === 'list' && values.length === 1) return new Catalog(values[0]).list()
+    if (action === 'install' && values.length === 5) {
+      const [scope, source, name, pin, digest] = values
+      if (scope !== 'global' && scope !== 'project') throw new Error('Expected a global or project scope')
+      return store.install(scope, new Catalog(source), name, pin, digest)
+    }
   }
 
   if (command === 'setup' || command === 'reshape') {
