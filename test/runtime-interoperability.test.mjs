@@ -55,3 +55,11 @@ test('planning project workflows can resolve global fallback steps', async (t) =
   const step = (await host.plan('build'))[1]
   assert.equal(step.digest, global.digest)
 })
+
+test('planning de-duplicates approvals across nested workflows', async (t) => {
+  const { store, host } = await setup(t)
+  await store.create('project', manifest('read'))
+  await declare(store, 'nested', { kind: 'workflow', steps: ['read'] })
+  await declare(store, 'build', { kind: 'workflow', steps: ['read', 'nested', 'read'] })
+  assert.deepEqual((await host.plan('build')).map(({ id }) => id), ['build', 'read', 'nested'])
+})
