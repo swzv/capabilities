@@ -202,3 +202,8 @@ test('wire preview forwards explicit global scope', async () => {
   const host = { plan: async (name, scope) => { assert.deepEqual([name, scope], ['review', 'global']); return [] } }
   assert.deepEqual((await handleJsonRequest(host, text('plan', { id: 'review', scope: 'global' }))).result, [])
 })
+
+test('wire event preview preserves the requested event ID', async () => {
+  const host = { planDispatch: async (event) => { assert.equal(event, 'before-save'); return [] } }
+  assert.deepEqual((await handleJsonRequest(host, text('plan-event', { event: 'before-save' }))).result, [])
+})
