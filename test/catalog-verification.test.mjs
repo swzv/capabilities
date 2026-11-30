@@ -35,3 +35,10 @@ test('verify accepts an empty catalog without creating install scopes', async (t
   assert.deepEqual((await catalog.verify()).releases, [])
   assert.deepEqual(await store.list('project'), [])
 })
+
+test('verify returns catalog metadata without changing installed capabilities', async (t) => {
+  const { store, catalog, index } = await setup(t)
+  const installed = await store.create('project', manifest('keep'))
+  assert.deepEqual(await catalog.verify(), index)
+  assert.deepEqual(await store.list('project'), [installed])
+})
