@@ -9,8 +9,8 @@ export type PluginGeneration = { contributions: readonly PluginContribution[]; d
 export type PluginLoader = (identity: PluginIdentity) => PluginGeneration | Promise<PluginGeneration>
 export type BridgePolicy = {
   authorizeLoad: (identity: PluginIdentity) => boolean | Promise<boolean>
-  onDisposeError?: (identity: PluginIdentity, error: unknown) => void
-  onChangeError?: (change: PluginChange, error: unknown) => void
+  onDisposeError?: (identity: PluginIdentity, error: unknown) => void | Promise<void>
+  onChangeError?: (change: PluginChange, error: unknown) => void | Promise<void>
 }
 export type PluginChange = Readonly<{ action: 'load' | 'reload' | 'remove'; plugin: PluginIdentity }>
 type ChangeListener = (change: PluginChange) => void | Promise<void>
@@ -136,11 +136,12 @@ export class AgentBridge {
 
   private retire(plugin: ActivePlugin): void {
     plugin.retired = true
-    const { promise, resolve } = Promise.withResolvers<void>()
-    plugin.complete = () => {
-      this.draining.delete(promise)
-      resolve()
-    }
+    const promise = new Promise<void>((resolve) => {
+      plugin.complete = () => {
+        this.draining.delete(promise)
+        resolve()
+      }
+    })
     this.draining.add(promise)
     if (!plugin.leases) this.dispose(plugin)
   }
@@ -151,7 +152,7 @@ export class AgentBridge {
       void Promise.resolve().then(() => {
         if (this.listeners.has(listener)) return listener(change)
       }).catch((error: unknown) => {
-        this.policy.onChangeError?.(change, error)
+        return this.policy.onChangeError?.(change, error)
       }).catch(() => undefined)
     }
   }
@@ -166,7 +167,7 @@ export class AgentBridge {
       return
     }
     void Promise.resolve().then(dispose).catch((error: unknown) => {
-      this.policy.onDisposeError?.(plugin.identity, error)
+      return this.policy.onDisposeError?.(plugin.identity, error)
     }).catch(() => undefined).finally(complete)
   }
 }
