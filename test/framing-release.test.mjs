@@ -120,3 +120,10 @@ test('line mode does not consume another chunk before its response is requested'
   assert.equal(read, 2)
   assert.equal((await iterable.next()).done, true)
 })
+
+test('shell line mode preserves reply order after a bad request', async (t) => {
+  const { workspace } = await project(t)
+  const result = launch(workspace, ['--lines'], info + '\ninvalid\n' + info + '\n')
+  assert.equal(result.status, 1, result.stderr)
+  assert.deepEqual(codes(result.stdout.trim().split('\n').map((line) => JSON.parse(line))), ['ok', 'invalid-request', 'ok'])
+})
