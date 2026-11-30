@@ -134,3 +134,10 @@ test('shell line mode rejects duplicate options', async (t) => {
   assert.equal(result.status, 1)
   assert.equal(JSON.parse(result.stdout).error.code, 'invalid-request')
 })
+
+test('shell deadline rejects a missing duration', async (t) => {
+  const { workspace } = await project(t)
+  const result = launch(workspace, ['--timeout-ms'], info)
+  assert.equal(result.status, 1)
+  assert.equal(JSON.parse(result.stdout).error.code, 'invalid-request')
+})
