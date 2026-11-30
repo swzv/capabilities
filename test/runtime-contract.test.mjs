@@ -139,3 +139,12 @@ test('failed handlers stop later workflow steps', async (t) => {
   ]) })
   await assert.rejects(host.invoke('compose'), /operation failed/)
 })
+
+test('hook dispatch orders global work before project work', async (t) => {
+  const { store } = await project(t)
+  await store.create('global', manifest('value', { instructions: 'global' }))
+  await store.create('project', manifest('value', { instructions: 'project' }))
+  await declare(store, 'z-hook', { kind: 'hook', event: 'save', steps: ['value'], result: 'last' }, 'global')
+  await declare(store, 'a-hook', { kind: 'hook', event: 'save', steps: ['value'], result: 'last' }, 'project')
+  assert.deepEqual(await runtime(store).dispatch('save'), [{ instructions: 'global' }, { instructions: 'project' }])
+})
