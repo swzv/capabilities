@@ -184,3 +184,14 @@ test('runtime discovery uses project precedence for stored capabilities', async 
   assert.equal(entry.scope, 'project')
   assert.deepEqual(await host.invoke(entry.manifest.id), { instructions: 'project' })
 })
+
+test('runtime discovery restores stored entries after removing live overlays', async (t) => {
+  const { store, bridge, host } = await setup(t)
+  await store.create('project', manifest('review', { instructions: 'stored' }))
+  await bridge.load('project', 'extension', () => ({ contributions: [skill('review', 'live')] }))
+  assert.equal((await host.list())[0].plugin.id, 'extension')
+  bridge.remove('project', 'extension')
+  const [entry] = await host.list()
+  assert.equal(entry.manifest.instructions, 'stored')
+  assert.equal(Object.hasOwn(entry, 'plugin'), false)
+})
