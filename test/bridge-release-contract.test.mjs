@@ -48,3 +48,19 @@ test('draining waits for removed plugin calls to finish', async (t) => {
   await drain
   assert.equal(drained, true)
 })
+
+test('draining waits for asynchronous disposal resources', async (t) => {
+  const { bridge } = await setup(t)
+  const cleanup = Promise.withResolvers()
+  let finished = false
+  await bridge.load('project', 'active', () => ({ contributions: [], dispose: async () => {
+    await cleanup.promise
+    finished = true
+  } }))
+  bridge.remove('project', 'active')
+  const drain = bridge.drain()
+  assert.equal(finished, false)
+  cleanup.resolve()
+  await drain
+  assert.equal(finished, true)
+})
