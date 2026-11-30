@@ -126,3 +126,10 @@ test('planning rejects invalid workflow edges before running approval callbacks'
   const host = runtime(store, { authorize: () => assert.fail('invalid plan requested approval') })
   await assert.rejects(host.plan('broken'), /Invalid step missing/)
 })
+
+test('planning rejects cycles shared by nested compositions', async (t) => {
+  const { store, host } = await setup(t)
+  await declare(store, 'first', { kind: 'workflow', steps: ['next'] })
+  await declare(store, 'next', { kind: 'command', steps: ['first'] })
+  await assert.rejects(host.plan('first'), /Capability cycle/)
+})
