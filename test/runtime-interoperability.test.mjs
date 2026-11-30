@@ -347,3 +347,12 @@ test('bridge close rejects new loads and reloads', async (t) => {
   await assert.rejects(bridge.load('project', 'late', () => ({ contributions: [] })), /Bridge is closed/)
   await assert.rejects(bridge.reload('project', 'late'), /Bridge is closed/)
 })
+
+test('bridge close emits removal notices for active plugins', async (t) => {
+  const { bridge } = await setup(t)
+  await bridge.load('project', 'first', () => ({ contributions: [] }))
+  const seen = []
+  bridge.subscribe(({ action, plugin }) => seen.push([action, plugin.id]))
+  await bridge.close()
+  assert.deepEqual(seen, [['remove', 'first']])
+})
