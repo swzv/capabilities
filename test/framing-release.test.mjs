@@ -141,3 +141,10 @@ test('shell deadline rejects a missing duration', async (t) => {
   assert.equal(result.status, 1)
   assert.equal(JSON.parse(result.stdout).error.code, 'invalid-request')
 })
+
+test('shell deadline rejects a zero duration', async (t) => {
+  const { workspace } = await project(t)
+  const result = launch(workspace, ['--timeout-ms', '0'], info)
+  assert.equal(result.status, 1)
+  assert.equal(JSON.parse(result.stdout).error.code, 'invalid-request')
+})
