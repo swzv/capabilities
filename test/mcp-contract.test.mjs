@@ -70,3 +70,12 @@ test('MCP HTTP requires HTTPS outside loopback', async (t) => {
 test('MCP HTTP endpoints reject embedded credentials', async (t) => {
   assert.throws(() => mcpHandler(binding({ endpoint: { transport: 'http', url: 'https://user:secret@example.com/mcp' } })), /requires HTTPS/)
 })
+
+test('MCP HTTP redirects do not reach another endpoint', async (t) => {
+  let forwarded = 0
+  const destination = await http(t, (_request, response) => { forwarded++; response.writeHead(500).end(); return true })
+  const endpoint = await http(t, (_request, response) => { response.writeHead(307, { Location: destination.url }).end(); return true })
+  const operate = mcpHandler(binding({ endpoint, protocol: 'legacy' }))
+  await assert.rejects(operate(null, {}, invocation), /MCP request failed/)
+  assert.equal(forwarded, 0)
+})
