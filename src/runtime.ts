@@ -190,8 +190,12 @@ export class Runtime {
     const { steps, approvals } = this.prepare(roots, global, project)
     retain?.(new Set(approvals.flatMap(({ plugin }) => plugin ? [plugin.revision] : [])))
     for (const approval of approvals) {
-      const allowed = await this.authorize(approval, signal)
-      checkCancelled(signal)
+      let allowed: boolean
+      try {
+        allowed = await this.authorize(approval, signal)
+      } finally {
+        checkCancelled(signal)
+      }
       if (allowed !== true) {
         throw new RuntimeError('denied', `Capability denied: ${approval.scope}:${approval.id}`)
       }
