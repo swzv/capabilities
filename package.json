@@ -1,6 +1,6 @@
 {
   "name": "tink-capabilities",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Portable capability manifests, registry, and agent runtime",
   "type": "module",
   "license": "MIT",
@@ -18,7 +18,8 @@
   },
   "files": [
     "dist",
-    "SPEC.md"
+    "SPEC.md",
+    "ADAPTERS.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
