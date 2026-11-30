@@ -77,3 +77,7 @@ test('line mode recovers after malformed JSON in the middle of a stream', async 
 test('line mode accepts frames exactly at the byte limit', async (t) => {
   assert.deepEqual(codes(await collect([info.padEnd(256 * 1024, ' ') + '\n'])), ['ok'])
 })
+
+test('line mode discards an oversized frame and resumes at its delimiter', async (t) => {
+  assert.deepEqual(codes(await collect([' '.repeat(256 * 1024), '  \n' + info + '\n'])), ['invalid-request', 'ok'])
+})
