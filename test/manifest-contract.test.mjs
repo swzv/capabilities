@@ -62,3 +62,7 @@ test("secret declarations use portable environment names", () => {
 test("hooks require a valid event identifier", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"hook","event":"file:save","steps":["review"], instructions: undefined })), { message: "A hook requires an event name" })
 })
+
+test("compositions reject empty execution plans", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"workflow","steps":[], instructions: undefined })), { message: "Expected capability steps" })
+})
