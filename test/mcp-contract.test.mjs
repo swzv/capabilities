@@ -62,3 +62,7 @@ test('MCP catalog allowlists are fixed at host registration', async (t) => {
   tools.push('hidden')
   assert.deepEqual((await catalog(null, {}, invocation)).tools.map(({ name }) => name), ['echo'])
 })
+
+test('MCP HTTP requires HTTPS outside loopback', async (t) => {
+  assert.throws(() => mcpHandler(binding({ endpoint: { transport: 'http', url: 'http://example.com/mcp' } })), /requires HTTPS/)
+})
