@@ -49,3 +49,7 @@ test('workspace paths reject superscript Windows device aliases', () => {
 test('workspace paths reject blank path segments', () => {
   assert.throws(() => workspacePath("docs//notes.txt"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject trailing Windows spaces', () => {
+  assert.throws(() => workspacePath("docs/file.txt "), { message: 'Invalid workspace path' })
+})
