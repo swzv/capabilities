@@ -1,0 +1,133 @@
+import { readFile } from 'node:fs/promises'
+import { parseEnv } from 'node:util'
+import { id, type Json, type Scope } from './manifest.js'
+import { CapabilityStore, type Installed } from './store.js'
+
+export type Invocation = Readonly<{
+  id: string
+  version: string
+  digest: string
+  kind: Installed['manifest']['kind']
+  scope: Scope
+  root: string
+  handler?: string
+  secrets: readonly string[]
+}>
+
+export type Handler = (input: Json, secrets: Readonly<Record<string, string>>) => Json | Promise<Json>
+export type Host = {
+  authorize: (invocation: Invocation) => boolean | Promise<boolean>
+  handlers?: ReadonlyMap<string, Handler>
+  secret?: (invocation: Invocation, name: string) => string | undefined | Promise<string | undefined>
+}
+
+type Execution = (input: Json) => Promise<Json>
+
+export async function readDotEnvSecret(path: string, name: string): Promise<string | undefined> {
+  const values = parseEnv(await readFile(path, 'utf8'))
+  return Object.hasOwn(values, name) ? values[name] : undefined
+}
+
+export class Runtime {
+  private readonly authorize: Host['authorize']
+  private readonly handlers: Map<string, Handler>
+  private readonly secret: Host['secret']
+
+  constructor(private readonly store: CapabilityStore, host: Host) {
+    this.authorize = host.authorize
+    this.handlers = new Map(host.handlers)
+    this.secret = host.secret
+  }
+
+  async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
+    if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
+    const [global, project] = await this.load()
+    const entry = scope === 'global' ? global.get(name)
+      : scope === 'project' ? project.get(name) : project.get(name) ?? global.get(name)
+    if (!entry) throw new Error(`Capability is not installed: ${name}`)
+    if (entry.manifest.kind === 'hook') throw new Error('Dispatch the hook event to run a hook')
+    return (await this.execute([entry], input, global, project))[0]
+  }
+
+  async dispatch(event: string, input: Json = null): Promise<Json[]> {
+    if (!id(event)) throw new Error('Invalid hook event')
+    const [global, project] = await this.load()
+    const hooks = [...global.values(), ...project.values()].filter(({ manifest }) =>
+      manifest.kind === 'hook' && manifest.event === event)
+    return this.execute(hooks, input, global, project)
+  }
+
+  private async load(): Promise<[Map<string, Installed>, Map<string, Installed>]> {
+    const [global, project] = await Promise.all([this.store.list('global'), this.store.list('project')])
+    const byId = (entries: Installed[]) => new Map(entries.map((entry) => [entry.manifest.id, entry]))
+    return [byId(global), byId(project)]
+  }
+
+  private async execute(
+    roots: Installed[], input: Json, global: Map<string, Installed>, project: Map<string, Installed>,
+  ): Promise<Json[]> {
+    const approvals = new Map<string, Invocation>()
+    const active = new Set<string>()
+    let occurrences = 0
+
+    const prepare = (entry: Installed): Execution => {
+      if (++occurrences > 256) throw new Error('Capability plan exceeds 256 invocations')
+      const { manifest, scope, root, digest } = entry
+      const key = `${scope}:${manifest.id}`
+      if (active.has(key)) throw new Error(`Capability cycle at ${key}`)
+      const handler = 'handler' in manifest ? manifest.handler : undefined
+      const approval = Object.freeze({
+        id: manifest.id, version: manifest.version, digest, kind: manifest.kind, scope, root, handler,
+        secrets: Object.freeze('secrets' in manifest ? [...new Set(manifest.secrets)] : []),
+      })
+      approvals.set(key, approval)
+
+      if (manifest.kind === 'skill') {
+        return async () => ({ instructions: manifest.instructions })
+      }
+      if ('handler' in manifest) {
+        const call = this.handlers.get(manifest.handler)
+        if (!call) throw new Error(`Missing host handler: ${manifest.handler}`)
+        if (approval.secrets.length && !this.secret) throw new Error(`Secret provider unavailable for ${key}`)
+        return (value) => this.callHandler(call, approval, value)
+      }
+
+      active.add(key)
+      const steps = manifest.steps.map((name) => {
+        const step = (scope === 'project' ? project.get(name) : undefined) ?? global.get(name)
+        if (!step || step.manifest.kind === 'hook') throw new Error(`Invalid step ${name} in ${key}`)
+        return prepare(step)
+      })
+      active.delete(key)
+      return async (value) => {
+        const outputs: Json[] = []
+        for (const step of steps) outputs.push(await step(value))
+        return outputs
+      }
+    }
+
+    const plan = roots.map(prepare)
+    for (const approval of approvals.values()) {
+      if (await this.authorize(approval) !== true) throw new Error(`Capability denied: ${approval.scope}:${approval.id}`)
+    }
+    const outputs: Json[] = []
+    for (const step of plan) outputs.push(await step(input))
+    return outputs
+  }
+
+  private async callHandler(call: Handler, approval: Invocation, input: Json): Promise<Json> {
+    const secrets: Record<string, string> = Object.create(null)
+    if (!approval.secrets.length) return call(structuredClone(input), Object.freeze(secrets))
+    try {
+      for (const name of approval.secrets) {
+        const value = await this.secret?.(approval, name)
+        if (typeof value !== 'string') throw new Error('Secret unavailable')
+        secrets[name] = value
+      }
+      await call(structuredClone(input), Object.freeze(secrets))
+      return { ok: true }
+    } catch {
+      throw new Error(`Secret-backed handler failed: ${approval.id}`)
+    }
+  }
+}

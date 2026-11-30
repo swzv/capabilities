@@ -1,0 +1,165 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { id, parseManifest, version, type Manifest, type Scope } from './manifest.js'
+
+export type Release = { manifest: Manifest; digest: string }
+export type Installed = Release & { scope: Scope; root: string }
+
+function missing(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+}
+
+async function directory(path: string, create: boolean): Promise<boolean> {
+  if (create) await mkdir(path, { recursive: true })
+  const entry = await lstat(path).catch((error: unknown) => {
+    if (!missing(error)) throw error
+  })
+  if (entry && !entry.isDirectory()) throw new Error(`Expected a real directory at ${path}`)
+  return Boolean(entry)
+}
+
+export async function readManifestFile(path: string): Promise<string> {
+  const entry = await lstat(path)
+  if (!entry.isFile() || entry.size > 256 * 1024 + 65) throw new Error(`Invalid capability file at ${path}`)
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(path))
+}
+
+async function write(path: string, source: string, replace: boolean): Promise<void> {
+  const temp = `${path}.${randomUUID()}.tmp`
+  await writeFile(temp, source, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+  try {
+    if (replace) await rename(temp, path)
+    else await link(temp, path)
+  } finally {
+    await rm(temp, { force: true })
+  }
+}
+
+function release(source: string): Release {
+  if (Buffer.byteLength(source, 'utf8') > 256 * 1024) throw new Error('Manifest exceeds 256 KiB')
+  return { manifest: parseManifest(source), digest: createHash('sha256').update(source, 'utf8').digest('hex') }
+}
+
+function registryFilename(name: string, pin: string): string {
+  if (!id(name) || !version(pin)) throw new Error('Expected a capability ID and exact version')
+  return `cap-${name}@${pin}.json`
+}
+
+function versionOrder(value: string): string {
+  return value.split('.').map((part) => part.padStart(9, '0')).join('')
+}
+
+async function filenames(path: string): Promise<string[]> {
+  return await directory(path, false) ? (await readdir(path)).sort() : []
+}
+
+export class Registry {
+  readonly path: string
+
+  constructor(path: string) {
+    this.path = resolve(path)
+  }
+
+  async add(source: string): Promise<Release> {
+    const entry = release(source)
+    await directory(this.path, true)
+    await write(join(this.path, registryFilename(entry.manifest.id, entry.manifest.version)), source, false)
+    return entry
+  }
+
+  async get(name: string, pin: string): Promise<Release & { source: string }> {
+    const filename = registryFilename(name, pin)
+    if (!await directory(this.path, false)) throw new Error('Registry does not exist')
+    const source = await readManifestFile(join(this.path, filename))
+    const entry = release(source)
+    if (entry.manifest.id !== name || entry.manifest.version !== pin) throw new Error('Registry release identity mismatch')
+    return { ...entry, source }
+  }
+
+  async list(): Promise<Release[]> {
+    const entries: Release[] = []
+    for (const filename of await filenames(this.path)) {
+      const match = /^cap-([a-z][a-z0-9-]*)@([0-9.]+)\.json$/.exec(filename)
+      if (!match) continue
+      const { manifest, digest } = await this.get(match[1], match[2])
+      entries.push({ manifest, digest })
+    }
+    return entries
+  }
+}
+
+export class CapabilityStore {
+  readonly globalRoot: string
+  readonly projectRoot: string
+
+  constructor({ globalRoot = homedir(), projectRoot = process.cwd() } = {}) {
+    this.globalRoot = resolve(globalRoot)
+    this.projectRoot = resolve(projectRoot)
+  }
+
+  private root(scope: Scope): string {
+    if (scope === 'global') return this.globalRoot
+    if (scope === 'project') return this.projectRoot
+    throw new Error('Unknown capability scope')
+  }
+
+  private async location(scope: Scope, create: boolean): Promise<string | undefined> {
+    const path = join(this.root(scope), '.capabilities')
+    if (!await directory(path, create)) return
+    const locks = join(path, scope)
+    if (await directory(locks, create)) return locks
+  }
+
+  async create(scope: Scope, source: string): Promise<Installed> {
+    return this.save(scope, source, false)
+  }
+
+  async install(scope: Scope, registry: Registry, name: string, pin: string, digest: string): Promise<Installed> {
+    const entry = await registry.get(name, pin)
+    if (entry.digest !== digest) throw new Error('Registry release digest mismatch')
+    return this.save(scope, entry.source, true)
+  }
+
+  private async save(scope: Scope, source: string, replace: boolean): Promise<Installed> {
+    const entry = release(source)
+    const path = await this.location(scope, true)
+    if (!path) throw new Error('Capability store is unavailable')
+    await write(join(path, `cap-${entry.manifest.id}.lock`), `${entry.digest}\n${source}`, replace)
+    return { ...entry, scope, root: this.root(scope) }
+  }
+
+  async list(scope: Scope): Promise<Installed[]> {
+    const path = await this.location(scope, false)
+    if (!path) return []
+    const entries: Installed[] = []
+    for (const filename of await filenames(path)) {
+      const match = /^cap-([a-z][a-z0-9-]*)\.lock$/.exec(filename)
+      if (!match) continue
+      const locked = await readManifestFile(join(path, filename))
+      const entry = release(locked.slice(65))
+      if (locked[64] !== '\n' || locked.slice(0, 64) !== entry.digest || entry.manifest.id !== match[1]) {
+        throw new Error(`Capability lock mismatch for ${match[1]}`)
+      }
+      entries.push({ ...entry, scope, root: this.root(scope) })
+    }
+    return entries.sort((left, right) => left.manifest.id < right.manifest.id ? -1 : 1)
+  }
+
+  async reshape(registry: Registry): Promise<Release[]> {
+    const [global, project, releases, markers] = await Promise.all([
+      this.list('global'), this.list('project'), registry.list(), readdir(this.projectRoot, { withFileTypes: true }),
+    ])
+    const installed = new Set([...global, ...project].map(({ manifest }) => manifest.id))
+    const names = new Set(markers.filter((entry) => entry.isFile() || entry.isDirectory()).map((entry) => entry.name))
+    const suggestions = new Map<string, Release>()
+    for (const entry of releases) {
+      const { id, markers } = entry.manifest
+      if (installed.has(id) || !markers?.some((marker) => names.has(marker))) continue
+      const prior = suggestions.get(id)
+      if (!prior || versionOrder(entry.manifest.version) > versionOrder(prior.manifest.version)) suggestions.set(id, entry)
+    }
+    return [...suggestions.values()]
+  }
+}

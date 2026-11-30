@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+import { createInterface } from 'node:readline/promises'
+import { CapabilityStore, Registry, Runtime } from './index.js'
+import { readManifestFile } from './store.js'
+
+const help = `Usage: tink-capabilities <command>
+
+  registry add <registry-directory> <manifest.json>
+  registry list <registry-directory>
+  setup list
+  setup create <manifest.json>
+  setup install <registry-directory> <id> <version> <sha256>
+  reshape list
+  reshape suggest <registry-directory>
+  reshape create <manifest.json>
+  reshape install <registry-directory> <id> <version> <sha256>
+  run <global|project> <id>
+  dispatch <event>
+
+Setup manages ~/.capabilities/global. Reshape uses .capabilities/project in the current directory.
+Run and dispatch ask for terminal approval. Host tools and agents are registered through the SDK.`
+
+async function main(args: string[]): Promise<unknown> {
+  const [command, action, ...values] = args
+  const store = new CapabilityStore()
+  if (!command || (args.length === 1 && ['--help', '-h'].includes(command))) {
+    console.log(help)
+    return
+  }
+
+  if (command === 'registry') {
+    if (action === 'add' && values.length === 2) return new Registry(values[0]).add(await readManifestFile(values[1]))
+    if (action === 'list' && values.length === 1) return new Registry(values[0]).list()
+  }
+
+  if (command === 'setup' || command === 'reshape') {
+    const scope = command === 'setup' ? 'global' : 'project'
+    if (action === 'list' && values.length === 0) return store.list(scope)
+    if (action === 'create' && values.length === 1) return store.create(scope, await readManifestFile(values[0]))
+    if (action === 'install' && values.length === 4) {
+      const [path, name, pin, digest] = values
+      return store.install(scope, new Registry(path), name, pin, digest)
+    }
+    if (command === 'reshape' && action === 'suggest' && values.length === 1) {
+      return store.reshape(new Registry(values[0]))
+    }
+  }
+
+  const run = command === 'run' && (action === 'global' || action === 'project') && values.length === 1
+  const dispatch = command === 'dispatch' && action && values.length === 0
+  if (run || dispatch) {
+    if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error('Execution requires an interactive terminal')
+    const prompt = createInterface({ input: process.stdin, output: process.stderr })
+    const runtime = new Runtime(store, {
+      authorize: async ({ scope, id, version, digest, root }) => {
+        const answer = await prompt.question(`Run ${scope}:${id}@${version} (${digest}) from ${root}? [y/N] `)
+        return answer.trim().toLowerCase() === 'y'
+      },
+    })
+    try {
+      if (run) return await runtime.invoke(values[0], null, action)
+      return await runtime.dispatch(action)
+    } finally {
+      prompt.close()
+    }
+  }
+
+  throw new Error('Invalid arguments. See tink-capabilities --help')
+}
+
+try {
+  const result = await main(process.argv.slice(2))
+  if (result !== undefined) console.log(JSON.stringify(result, null, 2))
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Capability operation failed')
+  process.exitCode = 1
+}
