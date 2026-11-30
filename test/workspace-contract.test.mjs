@@ -131,3 +131,9 @@ test('workspace reads enforce configured byte limits', async (t) => {
   await writeFile(join(workspace, 'notes.txt'), 'four')
   await assert.rejects(files(workspace, () => true, 3).read('notes.txt'), /exceeds size limit/)
 })
+
+test('workspace writes enforce limits on UTF8 bytes', async (t) => {
+  const { workspace } = await project(t)
+  await assert.rejects(files(workspace, () => true, 3).write('notes.txt', '界字'), /exceeds size limit/)
+  assert.deepEqual(await readdir(workspace), [])
+})
