@@ -74,3 +74,8 @@ test('wire rejects info request input', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"info\",\"input\":null}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects list scope null', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"list\",\"scope\":null}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
