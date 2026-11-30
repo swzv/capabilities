@@ -10,10 +10,12 @@ const help = `Usage: tink-capabilities <command>
   setup list
   setup create <manifest.json>
   setup install <registry-directory> <id> <version> <sha256>
+  setup remove <id>
   reshape list
   reshape suggest <registry-directory>
   reshape create <manifest.json>
   reshape install <registry-directory> <id> <version> <sha256>
+  reshape remove <id>
   run <global|project> <id>
   dispatch <event>
 
@@ -37,6 +39,7 @@ async function main(args: string[]): Promise<unknown> {
     const scope = command === 'setup' ? 'global' : 'project'
     if (action === 'list' && values.length === 0) return store.list(scope)
     if (action === 'create' && values.length === 1) return store.create(scope, await readManifestFile(values[0]))
+    if (action === 'remove' && values.length === 1) return { removed: await store.remove(scope, values[0]) }
     if (action === 'install' && values.length === 4) {
       const [path, name, pin, digest] = values
       return store.install(scope, new Registry(path), name, pin, digest)
