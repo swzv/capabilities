@@ -1,57 +1,53 @@
-# Integrate a host
+# Embed the agent bridge
 
-Register adapters in trusted host code. Portable manifests refer to handler names. The host supplies the workspace root, delegated agents, MCP server configuration, and authorization policy.
-
-## Workspace files
+Create one `AgentBridge` and one `Runtime` for a host session. The bridge owns live registrations and the runtime uses them for invocations and event dispatch. The host owns plugin discovery, installation decisions, secrets, file tools, model adapters, and connector implementations.
 
 ```ts
-import { CapabilityStore, Runtime, workspaceHandlers } from 'tink-capabilities'
+import { AgentBridge, CapabilityStore, Runtime, manifestPlugin, modulePlugin } from 'tink-capabilities'
 
-const projectRoot = process.cwd()
-const handlers = workspaceHandlers({
-  root: projectRoot,
-  authorize: (operation, path) =>
-    path.startsWith('docs/') && (operation === 'read' || operation === 'write'),
-})
+const store = new CapabilityStore({ projectRoot: process.cwd() })
+const bridge = new AgentBridge(store, { authorizeLoad: approvePluginLoad })
+const runtime = new Runtime(store, { bridge, authorize: approveInvocation })
 
-const runtime = new Runtime(new CapabilityStore({ projectRoot }), {
-  authorize: confirmCapabilityWithUser,
-  handlers,
-})
+const unsubscribe = bridge.subscribe(() => refreshAgentCatalog(bridge.list()))
+
+await bridge.load('project', 'editor-plugin', modulePlugin(editorEntry))
+await runtime.invoke('edit-document', { document: 'draft' })
+await bridge.reload('project', 'editor-plugin')
+bridge.remove('project', 'editor-plugin')
+
+await bridge.load('project', 'writing-skill', manifestPlugin(skillManifestPath))
+unsubscribe()
 ```
 
-Declare a `tool` with `handler: "read-file"` or `handler: "write-file"`. Reads accept `{ path }` and return `{ path, text }`. Writes accept `{ path, text, overwrite? }` and return `{ path, bytes }`. Paths are workspace-relative, use forward slashes, and point to UTF-8 files. Parent directories must already exist. Reads and writes default to a 256 KiB limit. Overwriting requires both `write` and `replace` authorization.
+`load` registers a host-selected factory. `reload` reruns that factory, or accepts a replacement loader. `remove` clears its active registration. A failed reload preserves the active generation. Calls already in progress finish with their original generation. A retired plugin can provide a `dispose` callback for its timers, listeners, or other resources.
 
-The adapter rejects linked files and directories, path aliases, Git and capability control directories, and `.env` files and variants. Its checks apply to requests made through the adapter. Use a sandboxed host when other processes can concurrently change the workspace or run untrusted executable code.
+## External plugin contract
 
-## Subagents
+A loader returns a generation containing an array of `{ manifest, handler? }` records and optional `dispose()`. `manifest` is the JSON text defined in [the specification](SPEC.md). A tool or callable agent contributes its handler function. Skills, commands, workflows, and hooks contribute declarative manifests. A hook runs when the host calls `runtime.dispatch(event, payload)`.
 
-For an `agent` manifest with `handler: "reviewer"`, register a callback in `Host.agents`. It receives JSON input, scoped secrets, and the approved invocation identity. The callback owns model selection, its context, and its tool policy.
-
-```ts
-const agents = new Map([
-  ['reviewer', (input, _secrets, invocation) => reviewInSubagent(input, invocation)],
-])
-
-const runtime = new Runtime(store, { authorize: confirmCapabilityWithUser, handlers, agents })
+```js
+export default function activate() {
+  return {
+    contributions: [{
+      manifest: JSON.stringify({
+        format: 1,
+        id: 'edit-document',
+        version: '1.0.0',
+        kind: 'tool',
+        description: 'Normalize whitespace in a document',
+        handler: 'normalize-document',
+      }),
+      handler: ({ document }) => ({ document: document.trim() }),
+    }],
+  }
+}
 ```
 
-Existing hosts that register an agent handler in `Host.handlers` can continue to use it. If both maps contain the same name, an agent uses `Host.agents` and a tool uses `Host.handlers`.
+Only load trusted executable plugins. `authorizeLoad` runs before the factory or module import. The runtime separately authorizes each capability before execution. A replacement receives a fresh revision and approval digest, even when its manifest is unchanged. Secrets come through the host's scoped callback.
 
-## MCP connectors
+## Node.js module reloads
 
-Bind individual MCP tools, resources, or prompts to a capability handler. Use `mcpCatalogHandler` to expose only the host-allowlisted entries from a server's catalog. The connector accepts a trusted stdio executable or a Streamable HTTP endpoint. HTTP outside loopback requires HTTPS, and redirects are rejected.
+`modulePlugin` loads a host-selected `.mjs` file through a fresh entry URL each generation. For changes to relative dependencies, ship a self-contained bundle or reload with a loader pointed at a new version directory. Shared dependencies retain their Node module identity. Dispose releases plugin-owned resources, and Node retains its ESM cache. [Lifecycle research](docs/research/in-process-plugin-lifecycle.md)
 
-```ts
-import { mcpHandler } from 'tink-capabilities'
-
-handlers.set('project-summary', mcpHandler({
-  endpoint: { transport: 'http', url: 'https://mcp.example.org/mcp' },
-  operation: 'tool',
-  name: 'summarize',
-}))
-```
-
-A `tool` manifest with `handler: "project-summary"` can invoke that fixed operation. Tools take a JSON object or `null`, prompts take string arguments in a JSON object or `null`, and resources and catalog handlers take `null`. Local connectors accept `{ transport: "stdio", command, args, cwd, env }`. Remote connectors can set `bearerSecret` to a name declared in the manifest and supplied by the scoped secret provider. Secret-backed invocations expose a success acknowledgement or a generic failure. Host adapter callbacks must keep credentials out of logs and model inputs.
-
-The connector uses the official client for protocol negotiation and lifecycle management. [MCP TypeScript client documentation](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/get-started/first-client.md)
+`manifestPlugin` rereads a JSON manifest when the host requests a reload. Live registrations take precedence over stored manifests with the same ID and scope. Project scope otherwise resolves before global scope.
