@@ -171,3 +171,9 @@ test('workspace replacements reject hard linked destinations', async (t) => {
   await assert.rejects(files(workspace).write('linked.txt', 'wrong', true), /without links/)
   assert.equal(await readFile(outside, 'utf8'), 'outside')
 })
+
+test('ordinary Git configuration dotfiles remain available to workspace readers', async (t) => {
+  const { workspace } = await project(t)
+  await writeFile(join(workspace, '.gitignore'), 'build/\n')
+  assert.equal((await files(workspace).read('.gitignore')).text, 'build/\n')
+})
