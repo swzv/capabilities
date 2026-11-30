@@ -73,3 +73,11 @@ test('the first workflow step sees null as its previous result', async (t) => {
   const host = runtime(store, { handlers: new Map([['echo', (input) => input]]) })
   assert.deepEqual(await host.invoke('compose', 5), [null])
 })
+
+test('an explicit original selector restores the caller payload', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: [{ capability: 'echo', input: 'none' }, { capability: 'echo', input: 'original' }] })
+  await declare(store, 'echo', { kind: 'tool', handler: 'echo' })
+  const host = runtime(store, { handlers: new Map([['echo', (input) => input]]) })
+  assert.deepEqual(await host.invoke('compose', 5), [null, 5])
+})
