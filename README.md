@@ -2,6 +2,8 @@
 
 Portable manifests, a local registry, and a TypeScript runtime for agent skills, tools, commands, callable agents, workflows, and hooks. This package runs independently of Tink. See [the format and behavior specification](SPEC.md) for writing an adapter in another language.
 
+[Host adapter guide](ADAPTERS.md) covers workspace reads and writes, subagents, and MCP connectors.
+
 ## Quick start
 
 Requires Node.js 22.18 or later. From this repository, run `npm ci` and `npm run build`. The examples use `node dist/cli.js`. A package installation also exposes the `tink-capabilities` command.
@@ -28,6 +30,8 @@ node dist/cli.js run project review
 ```
 
 Use the digest returned by `registry add` or `reshape suggest`. `setup list`, `setup install`, and `setup create` manage the global scope. Use `reshape create <manifest.json>` to add a new capability directly to the current project, including a manifest written by an agent and reviewed by the user. Use `reshape list` to review installed project manifests. The CLI asks for terminal approval on `run` and `dispatch`.
+
+Use `setup remove ID` or `reshape remove ID` to remove an installation from one scope. Use `--input payload.json` to pass JSON to `run` or `dispatch`.
 
 ## Integrate an agent
 
