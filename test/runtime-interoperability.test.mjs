@@ -31,3 +31,10 @@ test('planning resolves global explicitly despite project shadowing', async (t) 
   await store.create('project', manifest('read', { instructions: 'different' }))
   assert.equal((await host.plan('read', 'global'))[0].digest, global.digest)
 })
+
+test('planning prefers project declarations with an omitted scope', async (t) => {
+  const { store, host } = await setup(t)
+  await store.create('global', manifest('read'))
+  const local = await store.create('project', manifest('read', { instructions: 'project' }))
+  assert.equal((await host.plan('read'))[0].digest, local.digest)
+})
