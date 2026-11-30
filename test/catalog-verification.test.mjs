@@ -79,3 +79,9 @@ test('verify reads one hosted index for its entire release pass', async (t) => {
   assert.deepEqual(await new Catalog(url).verify(), index)
   assert.deepEqual(requests, ['/catalog.json', '/' + releaseName('first'), '/' + releaseName('last')])
 })
+
+test('verify reports missing hosted release assets', async (t) => {
+  const { index } = await setup(t)
+  const { url } = await serve(t, new Map([['/catalog.json', JSON.stringify(index)]]))
+  await assert.rejects(new Catalog(url).verify(), /HTTP 404/)
+})
