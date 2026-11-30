@@ -25,3 +25,7 @@ test('workspace paths reject embedded parent traversal', () => {
 test('workspace paths reject Unix absolute paths', () => {
   assert.throws(() => workspacePath("/etc/hosts"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject Windows drive paths', () => {
+  assert.throws(() => workspacePath("C:/notes.txt"), { message: 'Invalid workspace path' })
+})
