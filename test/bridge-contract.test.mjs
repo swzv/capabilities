@@ -140,3 +140,16 @@ test('change subscribers can refresh skills after committed mutations', async (t
   off()
   assert.deepEqual(events, [['load', 'extra', 1], ['reload', 'extra', 1], ['remove', 'extra', 0]])
 })
+
+test('external skill files reload as data in the same runtime', async (t) => {
+  const { store, workspace } = await project(t)
+  const path = join(workspace, 'skill.json')
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  await writeFile(path, manifest('review', { instructions: 'first' }))
+  await bridge.load('project', 'skills', manifestPlugin(path))
+  assert.deepEqual(await host.invoke('review'), { instructions: 'first' })
+  await writeFile(path, manifest('review', { instructions: 'second' }))
+  await bridge.reload('project', 'skills')
+  assert.deepEqual(await host.invoke('review'), { instructions: 'second' })
+})
