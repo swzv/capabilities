@@ -57,3 +57,11 @@ test('previous workflow results flow into the next capability', async (t) => {
   const host = runtime(store, { handlers: new Map([['up', (value) => value.toUpperCase()]]), agents: new Map([['suffix', (value) => value + '!']]) })
   assert.deepEqual(await host.invoke('pipeline', 'yes'), ['YES', 'YES!'])
 })
+
+test('structured workflow steps can suppress caller input', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'command', steps: [{ capability: 'echo', input: 'none' }] })
+  await declare(store, 'echo', { kind: 'tool', handler: 'echo' })
+  const host = runtime(store, { handlers: new Map([['echo', (input) => input]]) })
+  assert.deepEqual(await host.invoke('compose', { internal: true }), [null])
+})
