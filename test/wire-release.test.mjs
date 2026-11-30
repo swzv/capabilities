@@ -207,3 +207,10 @@ test('wire event preview preserves the requested event ID', async () => {
   const host = { planDispatch: async (event) => { assert.equal(event, 'before-save'); return [] } }
   assert.deepEqual((await handleJsonRequest(host, text('plan-event', { event: 'before-save' }))).result, [])
 })
+
+test('wire preserves falsy approval payload values', async () => {
+  const host = { invoke: async (_id, value) => value }
+  for (const input of [false, 0, '', null]) {
+    assert.equal((await handleJsonRequest(host, text('invoke', { id: 'review', input }))).result, input)
+  }
+})
