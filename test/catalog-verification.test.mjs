@@ -56,3 +56,10 @@ test('verify checks a later release even if the first one is valid', async (t) =
   await writeFile(join(registry.path, releaseName('last')), manifest('last') + ' ')
   await assert.rejects(catalog.verify(), /Catalog release digest mismatch/)
 })
+
+test('verify fails when a referenced local release is missing', async (t) => {
+  const { source, index } = await setup(t)
+  index.releases[0].id = 'missing'
+  await writeFile(source, JSON.stringify(index))
+  await assert.rejects(new Catalog(source).verify(), { code: 'ENOENT' })
+})
