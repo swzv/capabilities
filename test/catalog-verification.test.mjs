@@ -85,3 +85,14 @@ test('verify reports missing hosted release assets', async (t) => {
   const { url } = await serve(t, new Map([['/catalog.json', JSON.stringify(index)]]))
   await assert.rejects(new Catalog(url).verify(), /HTTP 404/)
 })
+
+test('verify refuses hosted release redirects', async (t) => {
+  const { index } = await setup(t)
+  const { url, requests } = await serve(t, new Map([
+    ['/catalog.json', JSON.stringify(index)],
+    ['/' + releaseName('review'), (response) => response.writeHead(302, { Location: '/other.json' }).end()],
+    ['/other.json', manifest('review')],
+  ]))
+  await assert.rejects(new Catalog(url).verify(), /fetch failed/)
+  assert.deepEqual(requests, ['/catalog.json', '/' + releaseName('review')])
+})
