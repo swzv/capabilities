@@ -269,3 +269,11 @@ test('invalid invocation IDs fail before touching the capability store', async (
   store.list = () => assert.fail('invalid ID reached stored catalog')
   await assert.rejects(host.invoke('../review'), /Invalid capability ID/)
 })
+
+test('invalid disposal callbacks leave the prior generation active', async (t) => {
+  const { bridge, host } = await setup(t)
+  const current = await bridge.load('project', 'extension', () => ({ contributions: [skill('review', 'old')] }))
+  await assert.rejects(bridge.reload('project', 'extension', () => ({ contributions: [skill('review', 'new')], dispose: 123 })), /Expected a plugin disposal function/)
+  assert.equal(bridge.listPlugins()[0], current)
+  assert.deepEqual(await host.invoke('review'), { instructions: 'old' })
+})
