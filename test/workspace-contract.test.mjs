@@ -92,3 +92,9 @@ test('workspace reads deny access before touching the filesystem', async (t) => 
   })
   await assert.rejects(read('missing.txt'), /Workspace read denied/)
 })
+
+test('workspace writes deny creation before touching the filesystem', async (t) => {
+  const { workspace } = await project(t)
+  await assert.rejects(files(workspace, () => false).write('notes.txt', 'hello'), /Workspace write denied/)
+  assert.deepEqual(await readdir(workspace), [])
+})
