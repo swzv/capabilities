@@ -305,3 +305,9 @@ test('discovery ignores filenames outside its canonical namespace', async (t) =>
   await writeFile(join(locks, 'cap-' + 'x'.repeat(64) + '.lock'), 'not a lock')
   assert.deepEqual(await store.list('project'), [])
 })
+
+test('malformed registry fingerprints fail before fetching a release', async (t) => {
+  const { store } = await setup(t)
+  const registry = { get: () => assert.fail('malformed digest reached release lookup') }
+  await assert.rejects(store.install('project', registry, 'review', '1.0.0', 'A'.repeat(64)), /expected lowercase SHA-256/)
+})
