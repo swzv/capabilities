@@ -127,3 +127,15 @@ test('missing dependencies fail preflight before any handler executes', async (t
   const host = runtime(store, { handlers: new Map([['echo', () => assert.fail('executed an incomplete plan')]]) })
   await assert.rejects(host.invoke('compose'), /Invalid step missing/)
 })
+
+test('failed handlers stop later workflow steps', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: ['failed', 'later'] })
+  await declare(store, 'failed', { kind: 'tool', handler: 'failed' })
+  await declare(store, 'later', { kind: 'tool', handler: 'later' })
+  const host = runtime(store, { handlers: new Map([
+    ['failed', () => { throw new Error('operation failed') }],
+    ['later', () => assert.fail('later step executed')],
+  ]) })
+  await assert.rejects(host.invoke('compose'), /operation failed/)
+})
