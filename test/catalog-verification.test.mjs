@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { Catalog, buildCatalog } from '../dist/index.js'
+import { manifest, project } from '../test-support/contracts.mjs'
+
+const releaseName = (id, version = '1.0.0') => 'cap-' + id + '@' + version + '.json'
+
+async function setup(t, entries = ['review']) {
+  const fixture = await project(t)
+  for (const id of entries) await fixture.registry.add(manifest(id))
+  const index = await buildCatalog(fixture.registry.path, 'Verified')
+  const source = join(fixture.registry.path, 'catalog.json')
+  return { ...fixture, index, source, catalog: new Catalog(source) }
+}
+
+async function serve(t, entries) {
+  const requests = []
+  const server = createServer((request, response) => {
+    requests.push(request.url)
+    const value = entries.get(request.url)
+    if (typeof value === 'function') return value(response)
+    if (value === undefined) return response.writeHead(404).end()
+    response.end(value)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() }))
+  return { url: 'http://127.0.0.1:' + server.address().port + '/catalog.json', requests }
+}
+
+test('verify accepts an empty catalog without creating install scopes', async (t) => {
+  const { catalog, store } = await setup(t, [])
+  assert.deepEqual((await catalog.verify()).releases, [])
+  assert.deepEqual(await store.list('project'), [])
+})
