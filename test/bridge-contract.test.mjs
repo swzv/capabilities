@@ -80,3 +80,10 @@ test('removal immediately hides a busy plugin and disposes it after drain', asyn
   assert.equal(await call, 'finished')
   await disposed.promise
 })
+
+test('load policy runs before any external plugin factory', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => false })
+  await assert.rejects(bridge.load('project', 'extra', () => assert.fail('factory executed')), /load denied/)
+  assert.deepEqual(bridge.list(), [])
+})
