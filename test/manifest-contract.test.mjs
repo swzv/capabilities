@@ -30,3 +30,7 @@ test("manifest version limits numeric component width", () => {
 test("capabilities require a meaningful description", () => {
   assert.throws(() => parseManifest(manifest('review', { "description":"   " })), { message: "Invalid capability metadata" })
 })
+
+test("skills require nonblank instruction content", () => {
+  assert.throws(() => parseManifest(manifest('review', { instructions: "\n\t " })), { message: "A skill requires instructions" })
+})
