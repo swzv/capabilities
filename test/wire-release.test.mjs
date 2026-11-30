@@ -89,3 +89,8 @@ test('wire rejects list scope uppercase', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"list\",\"scope\":\"PROJECT\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects list request id', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"list\",\"id\":\"skill\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
