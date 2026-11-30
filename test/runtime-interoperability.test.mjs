@@ -340,3 +340,10 @@ test('bridge close prevents a pending approval from starting a factory', async (
   await assert.rejects(load, /Bridge is closed/)
   await close
 })
+
+test('bridge close rejects new loads and reloads', async (t) => {
+  const { bridge } = await setup(t)
+  await bridge.close()
+  await assert.rejects(bridge.load('project', 'late', () => ({ contributions: [] })), /Bridge is closed/)
+  await assert.rejects(bridge.reload('project', 'late'), /Bridge is closed/)
+})
