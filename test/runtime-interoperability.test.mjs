@@ -119,3 +119,10 @@ test('planning rejects unregistered executable handlers before authorization', a
   await declare(store, 'missing', { kind: 'agent', handler: 'external' })
   await assert.rejects(host.plan('missing'), /Missing host handler/)
 })
+
+test('planning rejects invalid workflow edges before running approval callbacks', async (t) => {
+  const { store } = await setup(t)
+  await declare(store, 'broken', { kind: 'workflow', steps: ['missing'] })
+  const host = runtime(store, { authorize: () => assert.fail('invalid plan requested approval') })
+  await assert.rejects(host.plan('broken'), /Invalid step missing/)
+})
