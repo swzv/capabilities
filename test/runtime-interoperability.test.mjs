@@ -182,3 +182,14 @@ test('cancellation is checked after capability storage lookup', async (t) => {
   }
   await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('approval receives the same cancellation signal as its invocation', async (t) => {
+  const { store } = await setup(t)
+  await store.create('project', manifest('read'))
+  const controller = new AbortController()
+  const host = runtime(store, { authorize: (_approval, signal) => {
+    assert.equal(signal, controller.signal)
+    return true
+  } })
+  assert.deepEqual(await host.invoke('read', null, undefined, { signal: controller.signal }), { instructions: 'hello' })
+})
