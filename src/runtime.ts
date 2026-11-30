@@ -29,6 +29,12 @@ type Catalog = Map<string, Binding>
 type RetainPlugins = (revisions: ReadonlySet<string>) => void
 export type DiscoveredCapability = Installed | LiveCapability
 
+export class RuntimeError extends Error {
+  constructor(readonly code: 'denied' | 'not-found', message: string) {
+    super(message)
+  }
+}
+
 export class Runtime {
   private readonly authorize: Host['authorize']
   private readonly handlers: Map<string, Handler>
@@ -63,7 +69,7 @@ export class Runtime {
     return this.withCatalog(async (global, project, retain) => {
       const entry = scope === 'global' ? global.get(name)
         : scope === 'project' ? project.get(name) : project.get(name) ?? global.get(name)
-      if (!entry) throw new Error(`Capability is not installed: ${name}`)
+      if (!entry) throw new RuntimeError('not-found', `Capability is not installed: ${name}`)
       if (entry.manifest.kind === 'hook') throw new Error('Dispatch the hook event to run a hook')
       return (await this.execute([entry], payload, global, project, retain))[0]
     })
@@ -146,7 +152,9 @@ export class Runtime {
     const plan = roots.map(prepare)
     retain?.(new Set([...approvals.values()].flatMap(({ plugin }) => plugin ? [plugin.revision] : [])))
     for (const approval of approvals.values()) {
-      if (await this.authorize(approval) !== true) throw new Error(`Capability denied: ${approval.scope}:${approval.id}`)
+      if (await this.authorize(approval) !== true) {
+        throw new RuntimeError('denied', `Capability denied: ${approval.scope}:${approval.id}`)
+      }
     }
     const outputs: Json[] = []
     for (const step of plan) outputs.push(await step(input))

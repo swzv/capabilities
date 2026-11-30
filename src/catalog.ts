@@ -60,7 +60,7 @@ async function fetchText(url: URL, limit: number): Promise<string> {
     }
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(bytes, total))
   } finally {
-    await reader.cancel()
+    await reader.cancel().catch(() => undefined)
   }
 }
 
