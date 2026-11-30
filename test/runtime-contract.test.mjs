@@ -103,3 +103,11 @@ test('duplicate workflow occurrences authorize once but execute twice', async (t
   assert.deepEqual(await host.invoke('compose'), [1, 2])
   assert.deepEqual(approvals, ['compose', 'echo'])
 })
+
+test('runtime rejects excessive execution plans before approvals', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: Array(256).fill('echo') })
+  await store.create('project', manifest('echo'))
+  const host = runtime(store, { authorize: () => assert.fail('oversized plan reached authorization') })
+  await assert.rejects(host.invoke('compose'), /exceeds 256/)
+})
