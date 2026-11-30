@@ -99,3 +99,16 @@ test('duplicate contributions reject the whole generation and dispose it', async
   await disposed.promise
   assert.deepEqual(bridge.list().map(({ manifest }) => manifest.id), ['taken'])
 })
+
+test('unchanged declarations receive new approval identities after code reload', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const requests = []
+  const host = runtime(store, { bridge, authorize: (request) => { requests.push(request); return true } })
+  await bridge.load('project', 'extra', () => ({ contributions: [tool('echo', () => 'one')] }))
+  assert.equal(await host.invoke('echo'), 'one')
+  await bridge.reload('project', 'extra', () => ({ contributions: [tool('echo', () => 'two')] }))
+  assert.equal(await host.invoke('echo'), 'two')
+  assert.notEqual(requests[0].digest, requests[1].digest)
+  assert.notEqual(requests[0].plugin.revision, requests[1].plugin.revision)
+})
