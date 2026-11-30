@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { workspaceHandlers } from '../dist/index.js'
 import { declare, manifest, project, runtime } from '../test-support/contracts.mjs'
 
 test('host handlers receive the frozen approved identity', async (t) => {
@@ -149,12 +148,12 @@ test('hook dispatch orders global work before project work', async (t) => {
   assert.deepEqual(await runtime(store).dispatch('save'), [{ instructions: 'global' }, { instructions: 'project' }])
 })
 
-test('workspace adapters still require capability approval first', async (t) => {
-  const { store, workspace } = await project(t)
-  await declare(store, 'writer', { kind: 'tool', handler: 'write-file' })
+test('external tool adapters still require capability approval first', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'writer', { kind: 'tool', handler: 'external-writer' })
   const host = runtime(store, {
     authorize: () => false,
-    handlers: workspaceHandlers({ root: workspace, authorize: () => assert.fail('file approval requested after capability denial') }),
+    handlers: new Map([['external-writer', () => assert.fail('tool called after capability denial')]]),
   })
   await assert.rejects(host.invoke('writer', { path: 'notes.txt', text: 'hello' }), /Capability denied/)
 })
