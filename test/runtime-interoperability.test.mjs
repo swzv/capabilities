@@ -113,3 +113,9 @@ test('planning never calls a host secret provider', async (t) => {
     handlers: new Map([['read', () => assert.fail('handler ran during planning')]]) })
   assert.deepEqual((await host.plan('read'))[0].secrets, ['TOKEN'])
 })
+
+test('planning rejects unregistered executable handlers before authorization', async (t) => {
+  const { store, host } = await setup(t)
+  await declare(store, 'missing', { kind: 'agent', handler: 'external' })
+  await assert.rejects(host.plan('missing'), /Missing host handler/)
+})
