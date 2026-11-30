@@ -50,3 +50,9 @@ test('verify validates every version of a capability', async (t) => {
   assert.deepEqual((await new Catalog(source).verify()).releases, rebuilt.releases)
   assert.equal(rebuilt.releases.length, 2)
 })
+
+test('verify checks a later release even if the first one is valid', async (t) => {
+  const { registry, catalog } = await setup(t, ['first', 'last'])
+  await writeFile(join(registry.path, releaseName('last')), manifest('last') + ' ')
+  await assert.rejects(catalog.verify(), /Catalog release digest mismatch/)
+})
