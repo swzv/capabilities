@@ -1,8 +1,8 @@
 # Tink Capabilities
 
-Portable manifests, a local registry, and a TypeScript runtime for agent skills, tools, commands, callable agents, workflows, and hooks. This package runs independently of Tink. See [the format and behavior specification](SPEC.md) for writing an adapter in another language.
+Tink Capabilities is an in-process bridge for agent skills, tools, commands, callable agents, workflows, and hooks. A host can load, replace, and remove external plugins while its agent keeps running. The package also provides portable manifests and a local registry.
 
-[Host adapter guide](ADAPTERS.md) covers workspace reads and writes, subagents, and MCP connectors.
+[Host integration guide](ADAPTERS.md) covers live registration, plugin loaders, and skill reloads. [Manifest specification](SPEC.md)
 
 ## Quick start
 
@@ -51,6 +51,6 @@ const instructions = await runtime.invoke('review', null, 'project')
 
 Implement `confirmWithUser` in your adapter. If you remember a user's approval, keep it in trusted host storage and match the request's root, scope, ID, digest, handler, and requested secret names. Call `runtime.dispatch(event, data)` when your host emits a configured event. The CLI can run declarative skills and compositions. Register implementations for `tool` and `agent` in your host adapter.
 
-For secret-bearing capabilities, implement the host's `secret(request, name)` callback. It can call `readDotEnvSecret(trustedPath, name)` for an agent-specific `.env` file selected by the host. Keep that file outside files exposed to the model or its file tools, and keep the callback's values out of model context. A secret-bearing handler receives the requested values through its second argument. Its model-facing result is a success acknowledgement or a generic failure.
+For secret-bearing capabilities, implement the host's `secret(request, name)` callback. A secret-bearing handler receives the requested values through its second argument. Its model-facing result is a success acknowledgement or a generic failure.
 
 Run `npm test` for the registry, runtime, and CLI checks.
