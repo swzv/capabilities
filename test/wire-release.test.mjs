@@ -197,3 +197,8 @@ test('protocol info remains available without a capability store', async () => {
     maxRequestBytes: 262144, maxResponseBytes: 1048576,
   })
 })
+
+test('wire preview forwards explicit global scope', async () => {
+  const host = { plan: async (name, scope) => { assert.deepEqual([name, scope], ['review', 'global']); return [] } }
+  assert.deepEqual((await handleJsonRequest(host, text('plan', { id: 'review', scope: 'global' }))).result, [])
+})
