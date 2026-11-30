@@ -53,3 +53,7 @@ test('workspace paths reject blank path segments', () => {
 test('workspace paths reject trailing Windows spaces', () => {
   assert.throws(() => workspacePath("docs/file.txt "), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject control characters', () => {
+  assert.throws(() => workspacePath("docs/notes\u0000.txt"), { message: 'Invalid workspace path' })
+})
