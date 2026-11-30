@@ -26,3 +26,25 @@ test('draining leaves active plugin resources alone', async (t) => {
   await bridge.drain()
   assert.equal(bridge.listPlugins()[0].id, 'active')
 })
+
+test('draining waits for removed plugin calls to finish', async (t) => {
+  const { bridge, host } = await setup(t)
+  const entered = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let drained = false
+  await bridge.load('project', 'busy', () => ({ contributions: [tool('slow', async () => {
+    entered.resolve()
+    await finish.promise
+    return 'done'
+  })] }))
+  const result = host.invoke('slow')
+  await entered.promise
+  bridge.remove('project', 'busy')
+  const drain = bridge.drain().then(() => { drained = true })
+  await Promise.resolve()
+  assert.equal(drained, false)
+  finish.resolve()
+  assert.equal(await result, 'done')
+  await drain
+  assert.equal(drained, true)
+})
