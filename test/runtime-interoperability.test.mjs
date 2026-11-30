@@ -244,3 +244,15 @@ test('cancellation stops remaining workflow steps', async (t) => {
   ] }))
   await assert.rejects(host.invoke('sequence', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('cancellation stops the remaining hooks for an event', async (t) => {
+  const { bridge, host } = await setup(t)
+  const controller = new AbortController()
+  await bridge.load('project', 'extension', () => ({ contributions: [
+    tool('first', () => { controller.abort(); return 'ignored' }),
+    tool('next', () => assert.fail('next hook executed')),
+    comp('a-hook', { kind: 'hook', event: 'save', steps: ['first'] }),
+    comp('b-hook', { kind: 'hook', event: 'save', steps: ['next'] }),
+  ] }))
+  await assert.rejects(host.dispatch('save', null, { signal: controller.signal }), { code: 'cancelled' })
+})
