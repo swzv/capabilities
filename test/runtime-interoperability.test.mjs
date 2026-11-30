@@ -370,3 +370,10 @@ test('trusted file URLs can load module paths containing spaces and hashes', asy
 test('module source helpers reject non-file URLs', async (t) => {
   assert.throws(() => modulePlugin(new URL('https://example.com/plugin.mjs')), /Expected a local file URL/)
 })
+
+test('module source helpers reject caller-supplied URL fragments', async (t) => {
+  const { workspace } = await project(t)
+  const url = pathToFileURL(join(workspace, 'entry.mjs'))
+  url.hash = 'old'
+  assert.throws(() => modulePlugin(url), /Expected a local file URL/)
+})
