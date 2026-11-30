@@ -366,3 +366,7 @@ test('trusted file URLs can load module paths containing spaces and hashes', asy
   await bridge.load('project', 'extension', modulePlugin(pathToFileURL(filename)))
   assert.deepEqual(await host.invoke('read'), { instructions: 'hello' })
 })
+
+test('module source helpers reject non-file URLs', async (t) => {
+  assert.throws(() => modulePlugin(new URL('https://example.com/plugin.mjs')), /Expected a local file URL/)
+})
