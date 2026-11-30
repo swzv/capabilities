@@ -236,3 +236,15 @@ test('discovery APIs reject unknown scopes consistently', async (t) => {
   assert.throws(() => bridge.listPlugins('workspace'), /Unknown capability scope/)
   await assert.rejects(host.list('workspace'), /Unknown capability scope/)
 })
+
+test('invocation pins caller data while approval is pending', async (t) => {
+  const { store, bridge } = await setup(t)
+  const approval = Promise.withResolvers()
+  const host = runtime(store, { bridge, authorize: () => approval.promise })
+  await bridge.load('project', 'extension', () => ({ contributions: [tool('echo', (value) => value)] }))
+  const input = { text: ['original'] }
+  const pending = host.invoke('echo', input)
+  input.text[0] = 'changed'
+  approval.resolve(true)
+  assert.deepEqual(await pending, { text: ['original'] })
+})
