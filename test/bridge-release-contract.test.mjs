@@ -64,3 +64,23 @@ test('draining waits for asynchronous disposal resources', async (t) => {
   await drain
   assert.equal(finished, true)
 })
+
+test('draining includes asynchronous disposal error reporting', async (t) => {
+  const reportEntered = Promise.withResolvers()
+  const reportFinished = Promise.withResolvers()
+  const { bridge } = await setup(t, { onDisposeError: async (identity, error) => {
+    assert.equal(identity.id, 'active')
+    assert.equal(error.message, 'broken cleanup')
+    reportEntered.resolve()
+    await reportFinished.promise
+  } })
+  await bridge.load('project', 'active', () => ({ contributions: [], dispose: () => { throw new Error('broken cleanup') } }))
+  bridge.remove('project', 'active')
+  let done = false
+  const drain = bridge.drain().then(() => { done = true })
+  await reportEntered.promise
+  assert.equal(done, false)
+  reportFinished.resolve()
+  await drain
+  assert.equal(done, true)
+})
