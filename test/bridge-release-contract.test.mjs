@@ -195,3 +195,11 @@ test('runtime discovery restores stored entries after removing live overlays', a
   assert.equal(entry.manifest.instructions, 'stored')
   assert.equal(Object.hasOwn(entry, 'plugin'), false)
 })
+
+test('scoped runtime discovery distinguishes same named contributions', async (t) => {
+  const { bridge, host } = await setup(t)
+  await bridge.load('global', 'extension', () => ({ contributions: [skill('review', 'global')] }))
+  await bridge.load('project', 'extension', () => ({ contributions: [skill('review', 'project')] }))
+  assert.equal((await host.list('global'))[0].manifest.instructions, 'global')
+  assert.equal((await host.list('project'))[0].manifest.instructions, 'project')
+})
