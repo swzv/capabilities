@@ -233,3 +233,14 @@ test('cooperative handlers receive the caller signal', async (t) => {
   })] }))
   assert.equal(await host.invoke('read', null, undefined, { signal: controller.signal }), 'done')
 })
+
+test('cancellation stops remaining workflow steps', async (t) => {
+  const { bridge, host } = await setup(t)
+  const controller = new AbortController()
+  await bridge.load('project', 'extension', () => ({ contributions: [
+    tool('first', () => { controller.abort(); return 'ignored' }),
+    tool('next', () => assert.fail('next step executed')),
+    comp('sequence', { kind: 'workflow', steps: ['first', 'next'] }),
+  ] }))
+  await assert.rejects(host.invoke('sequence', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
+})
