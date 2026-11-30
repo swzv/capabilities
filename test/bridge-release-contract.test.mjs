@@ -311,3 +311,16 @@ test('malformed registry fingerprints fail before fetching a release', async (t)
   const registry = { get: () => assert.fail('malformed digest reached release lookup') }
   await assert.rejects(store.install('project', registry, 'review', '1.0.0', 'A'.repeat(64)), /expected lowercase SHA-256/)
 })
+
+test('maximum size manifests fit their locks without expanding standalone limits', async (t) => {
+  const { store, workspace } = await setup(t)
+  const basic = manifest('review')
+  const source = basic.padEnd(256 * 1024, ' ')
+  const path = join(workspace, 'review.json')
+  await writeFile(path, source)
+  assert.equal((await readManifestFile(path)).length, 256 * 1024)
+  await store.create('project', source)
+  assert.equal((await store.list('project'))[0].manifest.id, 'review')
+  await writeFile(path, source + ' ')
+  await assert.rejects(readManifestFile(path), /Invalid capability file/)
+})
