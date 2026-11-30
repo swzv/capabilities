@@ -104,3 +104,24 @@ test('unrelated active calls do not delay retired plugin cleanup', async (t) => 
   finish.resolve()
   assert.equal(await pending, 'finished')
 })
+
+test('workflow plans retain later steps from their original plugin revisions', async (t) => {
+  const { bridge, host } = await setup(t)
+  const entered = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let disposed = false
+  await bridge.load('project', 'steps', () => ({ contributions: [skill('ending', 'old')], dispose: () => { disposed = true } }))
+  await bridge.load('project', 'workflow', () => ({ contributions: [
+    tool('wait', async () => { entered.resolve(); await finish.promise; return null }),
+    { manifest: declaration('run', { kind: 'workflow', steps: ['wait', 'ending'], result: 'last' }) },
+  ] }))
+  const pending = host.invoke('run')
+  await entered.promise
+  await bridge.reload('project', 'steps', () => ({ contributions: [skill('ending', 'new')] }))
+  assert.equal(disposed, false)
+  assert.deepEqual(await host.invoke('ending'), { instructions: 'new' })
+  finish.resolve()
+  assert.deepEqual(await pending, { instructions: 'old' })
+  await bridge.drain()
+  assert.equal(disposed, true)
+})
