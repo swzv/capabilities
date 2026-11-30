@@ -39,3 +39,12 @@ test('tool invocation cannot consume subagent registrations', async (t) => {
   const host = runtime(store, { agents: new Map([['shared', () => assert.fail('wrong namespace')]]) })
   await assert.rejects(host.invoke('echo'), /Missing host handler/)
 })
+
+test('runtime snapshots registered host mappings', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'echo', { kind: 'tool', handler: 'echo' })
+  const handlers = new Map([['echo', () => 'original']])
+  const host = runtime(store, { handlers })
+  handlers.set('echo', () => 'changed')
+  assert.equal(await host.invoke('echo'), 'original')
+})
