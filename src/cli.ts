@@ -2,7 +2,7 @@
 import { createInterface } from 'node:readline/promises'
 import { Catalog, buildCatalog } from './catalog.js'
 import { runJsonCli } from './json-cli.js'
-import type { Json } from './manifest.js'
+import { isScope, type Json } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { CapabilityStore, Registry, readManifestFile } from './store.js'
 
@@ -70,7 +70,7 @@ async function main(args: string[]): Promise<unknown> {
     if (action === 'verify' && values.length === 1) return new Catalog(values[0]).verify()
     if (action === 'install' && values.length === 5) {
       const [scope, source, name, pin, digest] = values
-      if (scope !== 'global' && scope !== 'project') throw new Error('Expected a global or project scope')
+      if (!isScope(scope)) throw new Error('Expected a global or project scope')
       return store.install(scope, new Catalog(source), name, pin, digest)
     }
   }
@@ -89,7 +89,7 @@ async function main(args: string[]): Promise<unknown> {
     }
   }
 
-  const run = command === 'run' && (action === 'global' || action === 'project') && values.length > 0
+  const run = command === 'run' && isScope(action) && values.length > 0
   const dispatch = command === 'dispatch' && action
   if (run || dispatch) {
     const input = await invocationInput(run ? values.slice(1) : values)

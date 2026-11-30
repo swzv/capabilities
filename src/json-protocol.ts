@@ -1,4 +1,4 @@
-import { id, record, type Json, type Scope } from './manifest.js'
+import { id, isScope, record, type Json, type Scope } from './manifest.js'
 import { RuntimeError, type Invocation, type RunOptions, type Runtime } from './runtime.js'
 
 export const jsonRequestLimit = 256 * 1024
@@ -57,7 +57,7 @@ function parse(source: string): Request | undefined {
   }
   if (!record(value) || value.version !== 1) return
   const { op, scope } = value
-  if (scope !== undefined && scope !== 'global' && scope !== 'project') return
+  if (scope !== undefined && !isScope(scope)) return
   if (op === 'info' && fields(value, ['version', 'op'])) return { op }
   if (op === 'list' && fields(value, ['version', 'op', 'scope'])) return { op, scope }
   if (op === 'plan' && id(value.id) && fields(value, ['version', 'op', 'scope', 'id'])) {

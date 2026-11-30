@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { id, parseManifest, type Scope } from './manifest.js'
+import { id, isScope, parseManifest, type Scope } from './manifest.js'
 import type { Handler } from './runtime.js'
 import type { CapabilityStore, Installed } from './store.js'
 
@@ -201,12 +201,12 @@ export class AgentBridge {
 }
 
 function pluginKey(scope: Scope, name: string): string {
-  if ((scope !== 'global' && scope !== 'project') || !id(name)) throw new Error('Expected a plugin scope and ID')
+  if (!isScope(scope) || !id(name)) throw new Error('Expected a plugin scope and ID')
   return scope + ':' + name
 }
 
 function checkScope(scope?: Scope): void {
-  if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
+  if (scope !== undefined && !isScope(scope)) throw new Error('Unknown capability scope')
 }
 
 function prepare(contribution: PluginContribution, plugin: PluginIdentity): Binding {

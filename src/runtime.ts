@@ -1,5 +1,5 @@
 import { acquireBridge, type AgentBridge, type LiveCapability, type PluginIdentity } from './bridge.js'
-import { id, type Json, type Scope } from './manifest.js'
+import { id, isScope, type Json, type Scope } from './manifest.js'
 import { CapabilityStore, type Installed } from './store.js'
 
 export type Invocation = Readonly<{
@@ -31,7 +31,7 @@ type RetainPlugins = (revisions: ReadonlySet<string>) => void
 export type DiscoveredCapability = Installed | LiveCapability
 
 function checkScope(scope?: Scope): void {
-  if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
+  if (scope !== undefined && !isScope(scope)) throw new Error('Unknown capability scope')
 }
 
 function resolveRoot(name: string, scope: Scope | undefined, global: Catalog, project: Catalog): Binding {
