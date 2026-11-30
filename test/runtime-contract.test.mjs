@@ -65,3 +65,11 @@ test('structured workflow steps can suppress caller input', async (t) => {
   const host = runtime(store, { handlers: new Map([['echo', (input) => input]]) })
   assert.deepEqual(await host.invoke('compose', { internal: true }), [null])
 })
+
+test('the first workflow step sees null as its previous result', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: [{ capability: 'echo', input: 'previous' }] })
+  await declare(store, 'echo', { kind: 'tool', handler: 'echo' })
+  const host = runtime(store, { handlers: new Map([['echo', (input) => input]]) })
+  assert.deepEqual(await host.invoke('compose', 5), [null])
+})
