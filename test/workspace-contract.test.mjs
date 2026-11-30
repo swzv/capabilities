@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict'
+import { link, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { workspaceHandlers } from '../dist/index.js'
+import { workspacePath } from '../dist/workspace-path.js'
+import { invocation, project } from '../test-support/contracts.mjs'
+
+function files(root, authorize = () => true, maxBytes) {
+  const bindings = workspaceHandlers({ root, authorize, maxBytes })
+  return {
+    read: (path) => bindings.get('read-file')({ path }, {}, invocation),
+    write: (path, text, overwrite) => bindings.get('write-file')({ path, text, overwrite }, {}, invocation),
+  }
+}
+
+test('workspace paths reject parent traversal', () => {
+  assert.throws(() => workspacePath("../outside.txt"), { message: 'Invalid workspace path' })
+})
