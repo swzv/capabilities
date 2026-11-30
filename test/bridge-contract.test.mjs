@@ -188,3 +188,21 @@ test('bridge and runtime reject different backing stores', async (t) => {
   const bridge = new AgentBridge(store, { authorizeLoad: () => true })
   assert.throws(() => runtime(new CapabilityStore({ projectRoot: workspace }), { bridge }), /share the same store/)
 })
+
+test('plugin hooks delegate to external tools and agents through the active bridge', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  await bridge.load('project', 'extensions', () => ({
+    contributions: [
+      tool('format', ({ title }) => title.trim()),
+      { manifest: declaration('review', { kind: 'agent', handler: 'external-agent' }), handler: (input) => ({ reviewed: input }) },
+      { manifest: declaration('on-save', { kind: 'hook', event: 'save', result: 'last',
+        steps: ['format', { capability: 'review', input: 'previous' }],
+      }) },
+    ],
+  }))
+  assert.deepEqual(await host.dispatch('save', { title: ' draft ' }), [{ reviewed: 'draft' }])
+  bridge.remove('project', 'extensions')
+  assert.deepEqual(await host.dispatch('save', { title: ' draft ' }), [])
+})
