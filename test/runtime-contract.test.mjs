@@ -111,3 +111,11 @@ test('runtime rejects excessive execution plans before approvals', async (t) => 
   const host = runtime(store, { authorize: () => assert.fail('oversized plan reached authorization') })
   await assert.rejects(host.invoke('compose'), /exceeds 256/)
 })
+
+test('runtime rejects hooks as nested steps before approvals', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: ['on-save'] })
+  await declare(store, 'on-save', { kind: 'hook', event: 'save', steps: ['unused'] })
+  const host = runtime(store, { authorize: () => assert.fail('invalid plan reached authorization') })
+  await assert.rejects(host.invoke('compose'), /Invalid step on-save/)
+})
