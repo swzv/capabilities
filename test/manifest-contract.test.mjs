@@ -93,3 +93,7 @@ test('structured and legacy workflow declarations coexist', () => {
   const steps = ['first', { capability: 'next', input: 'previous' }]
   assert.deepEqual(parseManifest(declaration('review', { kind: 'workflow', steps, result: 'last' })).steps, steps)
 })
+
+test('direct manifest parsing enforces the format byte limit', () => {
+  assert.throws(() => parseManifest(manifest('review', { instructions: 'x'.repeat(256 * 1024) })), /Manifest exceeds 256 KiB/)
+})

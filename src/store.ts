@@ -3,7 +3,7 @@ import { constants } from 'node:fs'
 import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { id, parseManifest, version, type Manifest, type Scope } from './manifest.js'
+import { id, manifestSizeLimit, parseManifest, version, type Manifest, type Scope } from './manifest.js'
 import { writeAtomic } from './atomic-file.js'
 
 export type Release = { manifest: Manifest; digest: string }
@@ -23,7 +23,7 @@ async function directory(path: string, create: boolean): Promise<boolean> {
 }
 
 export async function readManifestFile(path: string): Promise<string> {
-  const limit = 256 * 1024 + 65
+  const limit = manifestSizeLimit + 65
   const entry = await lstat(path)
   const invalid = () => new Error('Invalid capability file at ' + path)
   if (!entry.isFile() || entry.size > limit) throw invalid()
@@ -45,7 +45,6 @@ export async function readManifestFile(path: string): Promise<string> {
 }
 
 function release(source: string): Release {
-  if (Buffer.byteLength(source, 'utf8') > 256 * 1024) throw new Error('Manifest exceeds 256 KiB')
   return { manifest: parseManifest(source), digest: createHash('sha256').update(source, 'utf8').digest('hex') }
 }
 

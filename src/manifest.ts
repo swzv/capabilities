@@ -1,5 +1,6 @@
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 export type Scope = 'global' | 'project'
+export const manifestSizeLimit = 256 * 1024
 
 type Metadata = {
   format: 1
@@ -52,6 +53,7 @@ function step(value: unknown): value is Step {
 }
 
 export function parseManifest(source: string): Manifest {
+  if (Buffer.byteLength(source, 'utf8') > manifestSizeLimit) throw new Error('Manifest exceeds 256 KiB')
   let value: unknown
   try {
     value = JSON.parse(source)

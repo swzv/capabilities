@@ -160,9 +160,7 @@ function pluginKey(scope: Scope, name: string): string {
 }
 
 function prepare(contribution: PluginContribution, plugin: PluginIdentity): Binding {
-  if (typeof contribution?.manifest !== 'string' || Buffer.byteLength(contribution.manifest, 'utf8') > 256 * 1024) {
-    throw new Error('Expected a plugin manifest of up to 256 KiB')
-  }
+  if (typeof contribution?.manifest !== 'string') throw new Error('Expected plugin manifest text')
   const manifest = parseManifest(contribution.manifest)
   const handler = contribution.handler
   if ('handler' in manifest ? typeof handler !== 'function' : handler !== undefined) {
