@@ -69,3 +69,10 @@ test('workspace paths block Git metadata', () => {
 test('workspace paths block local capability controls', () => {
   assert.throws(() => workspacePath(".capabilities/project/lock"), { message: 'Protected workspace path' })
 })
+
+test('workspace writes preserve multibyte byte counts', async (t) => {
+  const { workspace } = await project(t)
+  const { read, write } = files(workspace)
+  assert.deepEqual(await write('notes.txt', 'é'), { path: 'notes.txt', bytes: 2 })
+  assert.deepEqual(await read('notes.txt'), { path: 'notes.txt', text: 'é' })
+})
