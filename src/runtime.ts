@@ -14,16 +14,17 @@ export type Invocation = Readonly<{
   plugin?: PluginIdentity
 }>
 
-export type Handler = (input: Json, secrets: Readonly<Record<string, string>>, invocation: Invocation) => Json | Promise<Json>
+export type RunOptions = { signal?: AbortSignal }
+export type Handler = (input: Json, secrets: Readonly<Record<string, string>>, invocation: Invocation, signal?: AbortSignal) => Json | Promise<Json>
 export type Host = {
-  authorize: (invocation: Invocation) => boolean | Promise<boolean>
+  authorize: (invocation: Invocation, signal?: AbortSignal) => boolean | Promise<boolean>
   handlers?: ReadonlyMap<string, Handler>
   agents?: ReadonlyMap<string, Handler>
   bridge?: AgentBridge
-  secret?: (invocation: Invocation, name: string) => string | undefined | Promise<string | undefined>
+  secret?: (invocation: Invocation, name: string, signal?: AbortSignal) => string | undefined | Promise<string | undefined>
 }
 
-type Execution = (input: Json) => Promise<Json>
+type Execution = (input: Json, signal?: AbortSignal) => Promise<Json>
 type Binding = Installed & { plugin?: PluginIdentity; handler?: Handler }
 type Catalog = Map<string, Binding>
 type RetainPlugins = (revisions: ReadonlySet<string>) => void
@@ -48,9 +49,13 @@ function eventRoots(event: string, global: Catalog, project: Catalog): Binding[]
 }
 
 export class RuntimeError extends Error {
-  constructor(readonly code: 'denied' | 'not-found', message: string) {
+  constructor(readonly code: 'denied' | 'not-found' | 'cancelled', message: string) {
     super(message)
   }
+}
+
+function checkCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new RuntimeError('cancelled', 'Capability operation cancelled')
 }
 
 export class Runtime {
@@ -93,21 +98,23 @@ export class Runtime {
       this.prepare(eventRoots(event, global, project), global, project).approvals)
   }
 
-  async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
+  async invoke(name: string, input: Json = null, scope?: Scope, { signal }: RunOptions = {}): Promise<Json> {
     if (!id(name)) throw new Error('Invalid capability ID')
     checkScope(scope)
+    checkCancelled(signal)
     const payload = structuredClone(input)
     return this.withCatalog(async (global, project, retain) => {
       const entry = resolveRoot(name, scope, global, project)
-      return (await this.execute([entry], payload, global, project, retain))[0]
+      return (await this.execute([entry], payload, global, project, retain, signal))[0]
     })
   }
 
-  async dispatch(event: string, input: Json = null): Promise<Json[]> {
+  async dispatch(event: string, input: Json = null, { signal }: RunOptions = {}): Promise<Json[]> {
     if (!id(event)) throw new Error('Invalid hook event')
+    checkCancelled(signal)
     const payload = structuredClone(input)
     return this.withCatalog(async (global, project, retain) => {
-      return this.execute(eventRoots(event, global, project), payload, global, project, retain)
+      return this.execute(eventRoots(event, global, project), payload, global, project, retain, signal)
     })
   }
 
@@ -150,7 +157,7 @@ export class Runtime {
           : this.handlers.get(manifest.handler))
         if (!call) throw new Error(`Missing host handler: ${manifest.handler}`)
         if (approval.secrets.length && !this.secret) throw new Error(`Secret provider unavailable for ${key}`)
-        return (value) => this.callHandler(call, approval, value)
+        return (value, signal) => this.callHandler(call, approval, value, signal)
       }
 
       active.add(key)
@@ -162,11 +169,12 @@ export class Runtime {
         return { run: prepare(step), input }
       })
       active.delete(key)
-      return async (value) => {
+      return async (value, signal) => {
         const outputs: Json[] = []
         for (const { run, input } of steps) {
           const data = input === 'original' ? value : input === 'previous' ? outputs.at(-1) ?? null : null
-          outputs.push(await run(data))
+          checkCancelled(signal)
+          outputs.push(await run(data, signal))
         }
         return manifest.result === 'last' ? outputs[outputs.length - 1] : outputs
       }
@@ -176,32 +184,43 @@ export class Runtime {
   }
 
   private async execute(
-    roots: Binding[], input: Json, global: Catalog, project: Catalog, retain?: RetainPlugins,
+    roots: Binding[], input: Json, global: Catalog, project: Catalog, retain?: RetainPlugins, signal?: AbortSignal,
   ): Promise<Json[]> {
+    checkCancelled(signal)
     const { steps, approvals } = this.prepare(roots, global, project)
     retain?.(new Set(approvals.flatMap(({ plugin }) => plugin ? [plugin.revision] : [])))
     for (const approval of approvals) {
-      if (await this.authorize(approval) !== true) {
+      const allowed = await this.authorize(approval, signal)
+      checkCancelled(signal)
+      if (allowed !== true) {
         throw new RuntimeError('denied', `Capability denied: ${approval.scope}:${approval.id}`)
       }
     }
     const outputs: Json[] = []
-    for (const step of steps) outputs.push(await step(input))
+    for (const step of steps) {
+      checkCancelled(signal)
+      outputs.push(await step(input, signal))
+    }
+    checkCancelled(signal)
     return outputs
   }
 
-  private async callHandler(call: Handler, approval: Invocation, input: Json): Promise<Json> {
+  private async callHandler(call: Handler, approval: Invocation, input: Json, signal?: AbortSignal): Promise<Json> {
     const secrets: Record<string, string> = Object.create(null)
-    if (!approval.secrets.length) return call(structuredClone(input), Object.freeze(secrets), approval)
     try {
       for (const name of approval.secrets) {
-        const value = await this.secret?.(approval, name)
+        checkCancelled(signal)
+        const value = await this.secret?.(approval, name, signal)
         if (typeof value !== 'string') throw new Error('Secret unavailable')
         secrets[name] = value
       }
-      await call(structuredClone(input), Object.freeze(secrets), approval)
-      return { ok: true }
-    } catch {
+      checkCancelled(signal)
+      const result = await call(structuredClone(input), Object.freeze(secrets), approval, signal)
+      checkCancelled(signal)
+      return approval.secrets.length ? { ok: true } : result
+    } catch (error) {
+      checkCancelled(signal)
+      if (!approval.secrets.length) throw error
       throw new Error(`Secret-backed handler failed: ${approval.id}`)
     }
   }

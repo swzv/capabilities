@@ -13,6 +13,7 @@ const messages = {
   'invalid-approvals': 'Expected a valid version 1 approval file.',
   'not-found': 'Capability not found.',
   denied: 'Capability approval required.',
+  cancelled: 'Capability operation cancelled.',
   failed: 'Capability operation failed.',
 } as const
 
