@@ -70,3 +70,11 @@ test('planning exposes an active live plugin revision', async (t) => {
   const [entry] = await host.plan('read')
   assert.equal(entry.plugin, generation)
 })
+
+test('planning after reload exposes a different approval digest', async (t) => {
+  const { bridge, host } = await setup(t)
+  await bridge.load('project', 'extension', () => ({ contributions: [skill('read')] }))
+  const before = (await host.plan('read'))[0].digest
+  await bridge.reload('project', 'extension')
+  assert.notEqual((await host.plan('read'))[0].digest, before)
+})
