@@ -45,3 +45,7 @@ test('workspace paths reject reserved Windows devices', () => {
 test('workspace paths reject superscript Windows device aliases', () => {
   assert.throws(() => workspacePath("LPT².log"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject blank path segments', () => {
+  assert.throws(() => workspacePath("docs//notes.txt"), { message: 'Invalid workspace path' })
+})
