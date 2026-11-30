@@ -9,13 +9,15 @@ type Metadata = {
   markers?: string[]
 }
 
+type Composition = { steps: Step[]; result?: 'all' | 'last' }
+
 export type Step = string | { capability: string; input?: 'original' | 'previous' | 'none' }
 
 export type Manifest = Metadata & (
   | { kind: 'skill'; instructions: string }
   | { kind: 'tool' | 'agent'; handler: string; secrets?: string[] }
-  | { kind: 'command' | 'workflow'; steps: Step[] }
-  | { kind: 'hook'; event: string; steps: Step[] }
+  | (Composition & { kind: 'command' | 'workflow' })
+  | (Composition & { kind: 'hook'; event: string })
 )
 
 export function id(value: unknown): value is string {
@@ -82,7 +84,8 @@ export function parseManifest(source: string): Manifest {
     case 'command':
     case 'workflow':
       if (!Array.isArray(value.steps) || value.steps.length === 0 || !value.steps.every(step)) throw new Error('Expected capability steps')
-      allowed.add('steps')
+      if (value.result !== undefined && value.result !== 'all' && value.result !== 'last') throw new Error('Invalid composition result')
+      allowed.add('steps').add('result')
       break
     default:
       throw new Error('Unknown capability kind')

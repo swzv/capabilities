@@ -112,7 +112,7 @@ export class Runtime {
           const data = input === 'original' ? value : input === 'previous' ? outputs.at(-1) ?? null : null
           outputs.push(await run(data))
         }
-        return outputs
+        return manifest.result === 'last' ? outputs[outputs.length - 1] : outputs
       }
     }
 
