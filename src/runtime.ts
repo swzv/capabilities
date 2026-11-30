@@ -26,6 +26,7 @@ export type Host = {
 type Execution = (input: Json) => Promise<Json>
 type Binding = Installed & { plugin?: PluginIdentity; handler?: Handler }
 type Catalog = Map<string, Binding>
+type RetainPlugins = (revisions: ReadonlySet<string>) => void
 
 export class Runtime {
   private readonly authorize: Host['authorize']
@@ -45,40 +46,40 @@ export class Runtime {
 
   async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
     if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
-    return this.withCatalog(async (global, project) => {
+    return this.withCatalog(async (global, project, retain) => {
       const entry = scope === 'global' ? global.get(name)
         : scope === 'project' ? project.get(name) : project.get(name) ?? global.get(name)
       if (!entry) throw new Error(`Capability is not installed: ${name}`)
       if (entry.manifest.kind === 'hook') throw new Error('Dispatch the hook event to run a hook')
-      return (await this.execute([entry], input, global, project))[0]
+      return (await this.execute([entry], input, global, project, retain))[0]
     })
   }
 
   async dispatch(event: string, input: Json = null): Promise<Json[]> {
     if (!id(event)) throw new Error('Invalid hook event')
-    return this.withCatalog(async (global, project) => {
+    return this.withCatalog(async (global, project, retain) => {
       const hooks = [global, project].flatMap((catalog) => [...catalog.keys()].sort()
         .map((key) => catalog.get(key)!)
         .filter(({ manifest }) => manifest.kind === 'hook' && manifest.event === event))
-      return this.execute(hooks, input, global, project)
+      return this.execute(hooks, input, global, project, retain)
     })
   }
 
-  private async withCatalog<Result>(run: (global: Catalog, project: Catalog) => Promise<Result>): Promise<Result> {
+  private async withCatalog<Result>(run: (global: Catalog, project: Catalog, retain?: RetainPlugins) => Promise<Result>): Promise<Result> {
     const snapshot = this.bridge?.[acquireBridge]()
     try {
       const [global, project] = await Promise.all([this.store.list('global'), this.store.list('project')])
       const byId = (entries: Installed[]): Catalog => new Map(entries.map((entry) => [entry.manifest.id, entry]))
       const catalogs = { global: byId(global), project: byId(project) }
       for (const entry of snapshot?.bindings ?? []) catalogs[entry.scope].set(entry.manifest.id, entry)
-      return await run(catalogs.global, catalogs.project)
+      return await run(catalogs.global, catalogs.project, snapshot?.retain)
     } finally {
       snapshot?.release()
     }
   }
 
   private async execute(
-    roots: Binding[], input: Json, global: Catalog, project: Catalog,
+    roots: Binding[], input: Json, global: Catalog, project: Catalog, retain?: RetainPlugins,
   ): Promise<Json[]> {
     const approvals = new Map<string, Invocation>()
     const active = new Set<string>()
@@ -128,6 +129,7 @@ export class Runtime {
     }
 
     const plan = roots.map(prepare)
+    retain?.(new Set([...approvals.values()].flatMap(({ plugin }) => plugin ? [plugin.revision] : [])))
     for (const approval of approvals.values()) {
       if (await this.authorize(approval) !== true) throw new Error(`Capability denied: ${approval.scope}:${approval.id}`)
     }

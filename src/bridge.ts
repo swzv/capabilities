@@ -77,16 +77,16 @@ export class AgentBridge {
   [acquireBridge]() {
     const plugins = [...this.active.values()]
     for (const plugin of plugins) plugin.leases++
-    let released = false
+    const held = new Set(plugins)
+    const release = (plugin: ActivePlugin) => {
+      if (held.delete(plugin) && --plugin.leases === 0 && plugin.retired) this.dispose(plugin)
+    }
     return {
       bindings: plugins.flatMap((plugin) => plugin.bindings),
-      release: () => {
-        if (released) return
-        released = true
-        for (const plugin of plugins) {
-          if (--plugin.leases === 0 && plugin.retired) this.dispose(plugin)
-        }
+      retain: (revisions: ReadonlySet<string>) => {
+        for (const plugin of held) if (!revisions.has(plugin.identity.revision)) release(plugin)
       },
+      release: () => { for (const plugin of held) release(plugin) },
     }
   }
 
