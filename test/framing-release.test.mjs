@@ -162,3 +162,10 @@ test('shell deadline accepts the documented upper bound', async (t) => {
   assert.equal(result.status, 0, result.stderr)
   assert.equal(JSON.parse(result.stdout).result.protocol, 1)
 })
+
+test('legacy shell mode still supports multiline JSON as one EOF request', async (t) => {
+  const { workspace } = await project(t)
+  const result = launch(workspace, [], '{\n  "version":1,\n  "op":"info"\n}')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(JSON.parse(result.stdout).result.protocol, 1)
+})
