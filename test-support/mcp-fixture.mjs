@@ -21,7 +21,7 @@ export function respond({ id, method, params }, { modern = false } = {}) {
   }
   const result = results[method]?.()
   if (!result) return { ...envelope, error: { code: -32601, message: 'Unknown method' } }
-  return { ...envelope, result }
+  return { ...envelope, result: modern ? { resultType: 'complete', ...result } : result }
 }
 
 if (process.argv.includes('--stdio')) {
