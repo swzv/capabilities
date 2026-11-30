@@ -1,7 +1,7 @@
 {
   "name": "tink-capabilities",
-  "version": "0.2.0",
-  "description": "Portable capability manifests, registry, and agent runtime",
+  "version": "0.3.0",
+  "description": "In-process agent bridge for live external capabilities",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -19,7 +19,8 @@
   "files": [
     "dist",
     "SPEC.md",
-    "ADAPTERS.md"
+    "ADAPTERS.md",
+    "docs/research/in-process-plugin-lifecycle.md"
   ],
   "scripts": {
     "build": "node scripts/clean-build.mjs && tsc -p tsconfig.json",
