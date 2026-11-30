@@ -26,3 +26,13 @@ test('one runtime sees load reload and removal without recreation', async (t) =>
   await assert.rejects(host.invoke('echo'), /not installed/)
   assert.equal(bridge.remove('project', 'extra'), false)
 })
+
+test('failed reload leaves the previous generation discoverable', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  const first = await bridge.load('project', 'extra', () => ({ contributions: [skill('review', 'old')] }))
+  await assert.rejects(bridge.reload('project', 'extra', () => { throw new Error('broken factory') }), /broken factory/)
+  assert.equal(bridge.list()[0].plugin.revision, first.revision)
+  assert.deepEqual(await host.invoke('review'), { instructions: 'old' })
+})
