@@ -26,3 +26,7 @@ test("manifest version rejects implicit prerelease negotiation", () => {
 test("manifest version limits numeric component width", () => {
   assert.throws(() => parseManifest(manifest('review', { "version":"1000000000.0.0" })), { message: "Invalid capability metadata" })
 })
+
+test("capabilities require a meaningful description", () => {
+  assert.throws(() => parseManifest(manifest('review', { "description":"   " })), { message: "Invalid capability metadata" })
+})
