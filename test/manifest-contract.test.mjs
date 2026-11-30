@@ -54,3 +54,7 @@ test("registry markers reject trailing Windows dots", () => {
 test("tools require a valid host handler identifier", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"tool","handler":"shell.exe", instructions: undefined })), { message: "Invalid handler or secret name" })
 })
+
+test("secret declarations use portable environment names", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"agent","handler":"delegate","secrets":["my-token"], instructions: undefined })), { message: "Invalid handler or secret name" })
+})
