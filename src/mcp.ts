@@ -6,6 +6,9 @@ export type { McpConnection, McpEndpoint } from './mcp-transport.js'
 
 type Operation = { operation: 'tool' | 'prompt'; name: string } | { operation: 'resource'; uri: string }
 export type McpBinding = McpConnection & Operation
+export type McpCatalog = McpConnection & {
+  tools?: readonly string[]; resources?: readonly string[]; prompts?: readonly string[]
+}
 
 function argumentsObject(input: Json): Record<string, Json> | undefined {
   if (input === null) return undefined
@@ -27,6 +30,48 @@ function promptArguments(input: Json): Record<string, string> | undefined {
     throw new Error('MCP prompt arguments must be strings')
   }
   return Object.fromEntries(entries)
+}
+
+async function collect<Entry>(
+  page: (cursor?: string) => Promise<{ entries: Entry[]; nextCursor?: string }>,
+  accepts: (entry: Entry) => boolean,
+): Promise<Entry[]> {
+  const output: Entry[] = []
+  const seen = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const result = await page(cursor)
+    output.push(...result.entries.filter(accepts))
+    cursor = result.nextCursor
+    if (cursor !== undefined && (seen.has(cursor) || seen.size >= 31)) throw new Error('Invalid MCP catalog pagination')
+    if (cursor !== undefined) seen.add(cursor)
+  } while (cursor !== undefined)
+  return output
+}
+
+export function mcpCatalogHandler(config: McpCatalog): Handler {
+  const tools = new Set(config.tools)
+  const resources = new Set(config.resources)
+  const prompts = new Set(config.prompts)
+  const connect = mcpConnection(config)
+  return async (input, secrets) => {
+    if (input !== null) throw new Error('An MCP catalog takes no input')
+    return connect(secrets, async (client, timeout) => {
+      const toolEntries = tools.size ? await collect(async (cursor) => {
+        const result = await client.listTools({ cursor }, { timeout })
+        return { entries: result.tools, nextCursor: result.nextCursor }
+      }, (entry) => tools.has(entry.name)) : []
+      const resourceEntries = resources.size ? await collect(async (cursor) => {
+        const result = await client.listResources({ cursor }, { timeout })
+        return { entries: result.resources, nextCursor: result.nextCursor }
+      }, (entry) => resources.has(entry.uri)) : []
+      const promptEntries = prompts.size ? await collect(async (cursor) => {
+        const result = await client.listPrompts({ cursor }, { timeout })
+        return { entries: result.prompts, nextCursor: result.nextCursor }
+      }, (entry) => prompts.has(entry.name)) : []
+      return protocolOutput({ tools: toolEntries, resources: resourceEntries, prompts: promptEntries })
+    })
+  }
 }
 
 export function mcpHandler(binding: McpBinding): Handler {
