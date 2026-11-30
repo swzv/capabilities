@@ -45,23 +45,26 @@ export class Runtime {
   }
 
   async invoke(name: string, input: Json = null, scope?: Scope): Promise<Json> {
+    if (!id(name)) throw new Error('Invalid capability ID')
     if (scope !== undefined && scope !== 'global' && scope !== 'project') throw new Error('Unknown capability scope')
+    const payload = structuredClone(input)
     return this.withCatalog(async (global, project, retain) => {
       const entry = scope === 'global' ? global.get(name)
         : scope === 'project' ? project.get(name) : project.get(name) ?? global.get(name)
       if (!entry) throw new Error(`Capability is not installed: ${name}`)
       if (entry.manifest.kind === 'hook') throw new Error('Dispatch the hook event to run a hook')
-      return (await this.execute([entry], input, global, project, retain))[0]
+      return (await this.execute([entry], payload, global, project, retain))[0]
     })
   }
 
   async dispatch(event: string, input: Json = null): Promise<Json[]> {
     if (!id(event)) throw new Error('Invalid hook event')
+    const payload = structuredClone(input)
     return this.withCatalog(async (global, project, retain) => {
       const hooks = [global, project].flatMap((catalog) => [...catalog.keys()].sort()
         .map((key) => catalog.get(key)!)
         .filter(({ manifest }) => manifest.kind === 'hook' && manifest.event === event))
-      return this.execute(hooks, input, global, project, retain)
+      return this.execute(hooks, payload, global, project, retain)
     })
   }
 
