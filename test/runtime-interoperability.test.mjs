@@ -256,3 +256,25 @@ test('cancellation stops the remaining hooks for an event', async (t) => {
   ] }))
   await assert.rejects(host.dispatch('save', null, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('cancelled calls retain plugin resources until the handler settles', async (t) => {
+  const { bridge, host } = await setup(t)
+  const controller = new AbortController()
+  const started = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let disposed = false
+  await bridge.load('project', 'extension', () => ({
+    contributions: [tool('read', async () => { started.resolve(); await finish.promise; return 'late' })],
+    dispose: () => { disposed = true },
+  }))
+  const call = host.invoke('read', null, undefined, { signal: controller.signal })
+  await started.promise
+  controller.abort()
+  bridge.remove('project', 'extension')
+  await Promise.resolve()
+  assert.equal(disposed, false)
+  finish.resolve()
+  await assert.rejects(call, { code: 'cancelled' })
+  await bridge.drain()
+  assert.equal(disposed, true)
+})
