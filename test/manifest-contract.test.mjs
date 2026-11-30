@@ -38,3 +38,7 @@ test("skills require nonblank instruction content", () => {
 test("format one rejects unknown capability kinds", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"service" })), { message: "Unknown capability kind" })
 })
+
+test("unknown manifest fields fail closed", () => {
+  assert.throws(() => parseManifest(manifest('review', { "executable":"program" })), { message: "Unknown manifest property" })
+})
