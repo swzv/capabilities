@@ -14,3 +14,7 @@ test("capability identifiers reject uppercase aliases", () => {
 test("capability identifiers enforce the portable length limit", () => {
   assert.throws(() => parseManifest(manifest('review', { "id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" })), { message: "Invalid capability metadata" })
 })
+
+test("manifest version rejects leading zero components", () => {
+  assert.throws(() => parseManifest(manifest('review', { "version":"01.2.3" })), { message: "Invalid capability metadata" })
+})
