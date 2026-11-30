@@ -162,3 +162,12 @@ test('workspace reads reject hard links to outside files', async (t) => {
   await link(outside, join(workspace, 'linked.txt'))
   await assert.rejects(files(workspace).read('linked.txt'), /without links/)
 })
+
+test('workspace replacements reject hard linked destinations', async (t) => {
+  const { root, workspace } = await project(t)
+  const outside = join(root, 'outside.txt')
+  await writeFile(outside, 'outside')
+  await link(outside, join(workspace, 'linked.txt'))
+  await assert.rejects(files(workspace).write('linked.txt', 'wrong', true), /without links/)
+  assert.equal(await readFile(outside, 'utf8'), 'outside')
+})
