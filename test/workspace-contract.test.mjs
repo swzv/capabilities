@@ -37,3 +37,7 @@ test('workspace paths reject Windows separator aliases', () => {
 test('workspace paths reject Windows alternate data streams', () => {
   assert.throws(() => workspacePath("docs/note.txt:stream"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths reject reserved Windows devices', () => {
+  assert.throws(() => workspacePath("docs/CON.txt"), { message: 'Invalid workspace path' })
+})
