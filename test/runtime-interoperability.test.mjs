@@ -90,3 +90,13 @@ test('planning a hook requires the event entry point', async (t) => {
   await declare(store, 'on-save', { kind: 'hook', event: 'save', steps: ['read'] })
   await assert.rejects(host.plan('on-save'), /Dispatch the hook event/)
 })
+
+test('planning preserves deterministic order for hook scopes and IDs', async (t) => {
+  const { store, host } = await setup(t)
+  await store.create('global', manifest('shared'))
+  await declare(store, 'z-hook', { kind: 'hook', event: 'save', steps: ['shared'] }, 'global')
+  await declare(store, 'a-hook', { kind: 'hook', event: 'save', steps: ['shared'] }, 'global')
+  await declare(store, 'b-hook', { kind: 'hook', event: 'save', steps: ['shared'] })
+  assert.deepEqual((await host.planDispatch('save')).map(({ scope, id }) => [scope, id]),
+    [['global','a-hook'],['global','shared'],['global','z-hook'],['project','b-hook']])
+})
