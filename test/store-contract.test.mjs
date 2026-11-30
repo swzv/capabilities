@@ -35,3 +35,12 @@ test('pin replacement records only the newly selected version', async (t) => {
   }
   assert.deepEqual((await store.list('project')).map(({ manifest }) => manifest.version), ['2.0.0'])
 })
+
+test('installing a registry release preserves its exact manifest bytes', async (t) => {
+  const { registry, store, workspace } = await project(t)
+  const source = JSON.stringify(JSON.parse(manifest('review')), null, 2) + '\r\n'
+  const { digest } = await registry.add(source)
+  await store.install('project', registry, 'review', '1.0.0', digest)
+  const lock = await readFile(join(workspace, '.capabilities', 'project', 'cap-review.lock'), 'utf8')
+  assert.equal(lock, digest + '\n' + source)
+})
