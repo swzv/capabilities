@@ -104,6 +104,7 @@ export class Runtime {
     checkCancelled(signal)
     const payload = structuredClone(input)
     return this.withCatalog(async (global, project, retain) => {
+      checkCancelled(signal)
       const entry = resolveRoot(name, scope, global, project)
       return (await this.execute([entry], payload, global, project, retain, signal))[0]
     })

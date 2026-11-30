@@ -384,3 +384,10 @@ test('module source helpers reject caller-supplied URL queries', async (t) => {
   url.searchParams.set('revision', 'existing')
   assert.throws(() => modulePlugin(url), /Expected a local file URL/)
 })
+
+test('cancelled storage lookups do not report a misleading missing capability', async (t) => {
+  const { store, host } = await setup(t)
+  const controller = new AbortController()
+  store.list = async () => { controller.abort(); return [] }
+  await assert.rejects(host.invoke('missing', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
+})
