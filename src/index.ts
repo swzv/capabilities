@@ -5,3 +5,4 @@ export {
   AgentBridge, type BridgePolicy, type LiveCapability, type PluginContribution,
   type PluginGeneration, type PluginIdentity, type PluginLoader,
 } from './bridge.js'
+export { manifestPlugin, modulePlugin } from './plugin-source.js'
