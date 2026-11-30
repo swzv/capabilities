@@ -2,7 +2,7 @@ export { parseManifest, type Json, type Manifest, type Scope, type Step } from '
 export { CapabilityStore, Registry, type Installed, type Release } from './store.js'
 export { Runtime, readDotEnvSecret, type Handler, type Host, type Invocation } from './runtime.js'
 export {
-  AgentBridge, type BridgePolicy, type LiveCapability, type PluginContribution,
+  AgentBridge, type BridgePolicy, type LiveCapability, type PluginChange, type PluginContribution,
   type PluginGeneration, type PluginIdentity, type PluginLoader,
 } from './bridge.js'
 export { manifestPlugin, modulePlugin } from './plugin-source.js'

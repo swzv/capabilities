@@ -10,7 +10,10 @@ export type PluginLoader = (identity: PluginIdentity) => PluginGeneration | Prom
 export type BridgePolicy = {
   authorizeLoad: (identity: PluginIdentity) => boolean | Promise<boolean>
   onDisposeError?: (identity: PluginIdentity, error: unknown) => void
+  onChangeError?: (change: PluginChange, error: unknown) => void
 }
+export type PluginChange = Readonly<{ action: 'load' | 'reload' | 'remove'; plugin: PluginIdentity }>
+type ChangeListener = (change: PluginChange) => void | Promise<void>
 export type LiveCapability = Installed & { plugin: PluginIdentity }
 
 type Binding = LiveCapability & { handler?: Handler }
@@ -28,6 +31,7 @@ export const acquireBridge = Symbol('acquire bridge snapshot')
 export class AgentBridge {
   private readonly active = new Map<string, ActivePlugin>()
   private readonly updating = new Set<string>()
+  private readonly listeners = new Set<ChangeListener>()
 
   constructor(readonly store: CapabilityStore, private readonly policy: BridgePolicy) {}
 
@@ -46,6 +50,7 @@ export class AgentBridge {
     if (!entry) return false
     this.active.delete(key)
     this.retire(entry)
+    this.notify('remove', entry.identity)
     return true
   }
 
@@ -56,6 +61,11 @@ export class AgentBridge {
       for (const { handler: _handler, ...entry } of plugin.bindings) capabilities.push(structuredClone(entry))
     }
     return capabilities
+  }
+
+  subscribe(listener: ChangeListener): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
   }
 
   [acquireBridge]() {
@@ -111,6 +121,7 @@ export class AgentBridge {
       }
       this.active.set(key, next)
       if (prior) this.retire(prior)
+      this.notify(reload ? 'reload' : 'load', identity)
       return identity
     } finally {
       this.updating.delete(key)
@@ -120,6 +131,17 @@ export class AgentBridge {
   private retire(plugin: ActivePlugin): void {
     plugin.retired = true
     if (!plugin.leases) this.dispose(plugin)
+  }
+
+  private notify(action: PluginChange['action'], plugin: PluginIdentity): void {
+    const change = Object.freeze({ action, plugin })
+    for (const listener of this.listeners) {
+      void Promise.resolve().then(() => {
+        if (this.listeners.has(listener)) return listener(change)
+      }).catch((error: unknown) => {
+        this.policy.onChangeError?.(change, error)
+      }).catch(() => undefined)
+    }
   }
 
   private dispose(plugin: ActivePlugin): void {
