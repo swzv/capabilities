@@ -57,3 +57,7 @@ test('workspace paths reject trailing Windows spaces', () => {
 test('workspace paths reject control characters', () => {
   assert.throws(() => workspacePath("docs/notes\u0000.txt"), { message: 'Invalid workspace path' })
 })
+
+test('workspace paths block nested environment variants', () => {
+  assert.throws(() => workspacePath("docs/.ENV.local"), { message: 'Protected workspace path' })
+})
