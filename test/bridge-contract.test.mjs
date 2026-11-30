@@ -112,3 +112,14 @@ test('unchanged declarations receive new approval identities after code reload',
   assert.notEqual(requests[0].digest, requests[1].digest)
   assert.notEqual(requests[0].plugin.revision, requests[1].plugin.revision)
 })
+
+test('plugin scopes resolve independently and discovery copies manifest data', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  await bridge.load('global', 'extra', () => ({ contributions: [skill('review', 'global')] }))
+  await bridge.load('project', 'extra', () => ({ contributions: [skill('review', 'project')] }))
+  bridge.list('project')[0].manifest.instructions = 'mutated'
+  assert.deepEqual(await host.invoke('review'), { instructions: 'project' })
+  assert.deepEqual(await host.invoke('review', null, 'global'), { instructions: 'global' })
+})
