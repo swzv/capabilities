@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { AgentBridge, CapabilityStore, manifestPlugin, modulePlugin } from '../dist/index.js'
+import { declaration, manifest, project, runtime } from '../test-support/contracts.mjs'
+
+function tool(id, handler) {
+  return { manifest: declaration(id, { kind: 'tool', handler: id }), handler }
+}
+
+function skill(id, instructions) {
+  return { manifest: manifest(id, { instructions }) }
+}
+
+test('one runtime sees load reload and removal without recreation', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const host = runtime(store, { bridge })
+  await assert.rejects(host.invoke('echo'), /not installed/)
+  await bridge.load('project', 'extra', () => ({ contributions: [tool('echo', (input) => ({ first: input }))] }))
+  assert.deepEqual(await host.invoke('echo', 'hello'), { first: 'hello' })
+  await bridge.reload('project', 'extra', () => ({ contributions: [tool('echo', (input) => ({ second: input }))] }))
+  assert.deepEqual(await host.invoke('echo', 'hello'), { second: 'hello' })
+  assert.equal(bridge.remove('project', 'extra'), true)
+  await assert.rejects(host.invoke('echo'), /not installed/)
+  assert.equal(bridge.remove('project', 'extra'), false)
+})
