@@ -76,3 +76,10 @@ test('workspace writes preserve multibyte byte counts', async (t) => {
   assert.deepEqual(await write('notes.txt', 'é'), { path: 'notes.txt', bytes: 2 })
   assert.deepEqual(await read('notes.txt'), { path: 'notes.txt', text: 'é' })
 })
+
+test('workspace reads preserve byte order marks and line endings', async (t) => {
+  const { workspace } = await project(t)
+  const source = '\uFEFFfirst\r\nsecond\r\n'
+  await writeFile(join(workspace, 'notes.txt'), source)
+  assert.equal((await files(workspace).read('notes.txt')).text, source)
+})
