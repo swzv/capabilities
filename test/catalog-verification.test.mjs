@@ -70,3 +70,12 @@ test('verify checks declared publisher homepage against the manifest', async (t)
   await writeFile(source, JSON.stringify(index))
   await assert.rejects(catalog.verify(), /Catalog release metadata mismatch/)
 })
+
+test('verify reads one hosted index for its entire release pass', async (t) => {
+  const { index } = await setup(t, ['first', 'last'])
+  const routes = new Map([['/catalog.json', JSON.stringify(index)]])
+  for (const id of ['first', 'last']) routes.set('/' + releaseName(id), manifest(id))
+  const { url, requests } = await serve(t, routes)
+  assert.deepEqual(await new Catalog(url).verify(), index)
+  assert.deepEqual(requests, ['/catalog.json', '/' + releaseName('first'), '/' + releaseName('last')])
+})
