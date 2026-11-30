@@ -3,11 +3,12 @@ import { constants, type Dirent } from 'node:fs'
 import { lstat, mkdir, open, opendir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { id, isDigest, manifestSizeLimit, parseManifest, version, type Manifest, type Scope } from './manifest.js'
+import { id, isDigest, isScope, manifestSizeLimit, parseManifest, version, type Manifest, type Scope } from './manifest.js'
 import { writeAtomic } from './atomic-file.js'
 
 export type Release = { manifest: Manifest; digest: string }
 export type Installed = Release & { scope: Scope; root: string }
+export type CapabilityStoreOptions = { globalRoot?: string; projectRoot?: string; readOnlyScopes?: readonly Scope[] }
 const directoryEntryLimit = 4096
 const catalogByteLimit = 8 * 1024 * 1024
 
@@ -113,10 +114,18 @@ export class Registry {
 export class CapabilityStore {
   readonly globalRoot: string
   readonly projectRoot: string
+  private readonly readOnlyScopes: Set<Scope>
 
-  constructor({ globalRoot = homedir(), projectRoot = process.cwd() } = {}) {
+  constructor({ globalRoot = homedir(), projectRoot = process.cwd(), readOnlyScopes = [] }: CapabilityStoreOptions = {}) {
+    if (!readOnlyScopes.every(isScope)) throw new Error('Unknown read-only capability scope')
     this.globalRoot = resolve(globalRoot)
     this.projectRoot = resolve(projectRoot)
+    this.readOnlyScopes = new Set(readOnlyScopes)
+  }
+
+  private checkWritable(scope: Scope): void {
+    if (!isScope(scope)) throw new Error('Unknown capability scope')
+    if (this.readOnlyScopes.has(scope)) throw new Error('Capability scope is read-only')
   }
 
   private root(scope: Scope): string {
@@ -133,10 +142,12 @@ export class CapabilityStore {
   }
 
   async create(scope: Scope, source: string): Promise<Installed> {
+    this.checkWritable(scope)
     return this.save(scope, source, false)
   }
 
   async install(scope: Scope, registry: Pick<Registry, 'get'>, name: string, pin: string, digest: string): Promise<Installed> {
+    this.checkWritable(scope)
     if (!isDigest(digest)) {
       throw new Error('Registry release digest mismatch: expected lowercase SHA-256')
     }
@@ -148,6 +159,7 @@ export class CapabilityStore {
   }
 
   async remove(scope: Scope, name: string): Promise<boolean> {
+    this.checkWritable(scope)
     if (!id(name)) throw new Error('Expected a capability ID')
     const path = await this.location(scope, false)
     if (!path) return false
