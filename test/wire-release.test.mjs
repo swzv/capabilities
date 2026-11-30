@@ -184,3 +184,8 @@ test('wire rejects dispatch with a non-finite number', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"dispatch\",\"event\":\"save\",\"input\":-1e999}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects request with a top level prototype field', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"list\",\"__proto__\":{\"scope\":\"global\"}}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
