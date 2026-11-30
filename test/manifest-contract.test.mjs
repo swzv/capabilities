@@ -83,3 +83,8 @@ test('maximum length portable identifiers are accepted', () => {
   const id = 'a' + '-'.repeat(62)
   assert.equal(parseManifest(manifest(id)).id, id)
 })
+
+test('zero versions and dotfile markers are accepted', () => {
+  const parsed = parseManifest(manifest('review', { version: '0.0.0', markers: ['.editorconfig'] }))
+  assert.deepEqual([parsed.version, parsed.markers], ['0.0.0', ['.editorconfig']])
+})
