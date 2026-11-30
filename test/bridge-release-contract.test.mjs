@@ -294,3 +294,14 @@ test('grouped manifest reloads publish all changes atomically', async (t) => {
   assert.deepEqual(await host.invoke('one'), { instructions: 'new one' })
   assert.deepEqual(await host.invoke('two'), { instructions: 'new two' })
 })
+
+test('discovery ignores filenames outside its canonical namespace', async (t) => {
+  const { store, registry, workspace } = await setup(t)
+  await registry.add(manifest('review'))
+  await writeFile(join(registry.path, 'cap-draft@1.2.json'), 'not a release')
+  assert.equal((await registry.list()).length, 1)
+  const locks = join(workspace, '.capabilities', 'project')
+  await mkdir(locks, { recursive: true })
+  await writeFile(join(locks, 'cap-' + 'x'.repeat(64) + '.lock'), 'not a lock')
+  assert.deepEqual(await store.list('project'), [])
+})
