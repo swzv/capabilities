@@ -125,3 +125,16 @@ test('workflow plans retain later steps from their original plugin revisions', a
   await bridge.drain()
   assert.equal(disposed, true)
 })
+
+test('preflight failures release every speculative plugin lease', async (t) => {
+  const { bridge, host } = await setup(t)
+  let disposed = false
+  await bridge.load('project', 'bad', () => ({
+    contributions: [{ manifest: declaration('run', { kind: 'workflow', steps: ['missing'] }) }],
+    dispose: () => { disposed = true },
+  }))
+  await assert.rejects(host.invoke('run'), /Invalid step/)
+  bridge.remove('project', 'bad')
+  await bridge.drain()
+  assert.equal(disposed, true)
+})
