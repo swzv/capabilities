@@ -6,6 +6,8 @@ Tink Capabilities is an in-process bridge for agent skills, tools, commands, cal
 
 [Capability Catalog](CATALOG.md) explains how to publish your own catalog on GitHub and install releases from any catalog you choose.
 
+[JSON shell interface](JSON.md) describes how shell-based agents can discover and invoke capabilities.
+
 ## Quick start
 
 Requires Node.js 22.18 or later. The package exposes the `capable` command. To use it from this checkout, run `npm ci`, `npm run build`, and `npm link`.

@@ -21,6 +21,7 @@
     "SPEC.md",
     "ADAPTERS.md",
     "CATALOG.md",
+    "JSON.md",
     "examples/catalog",
     "docs/research/in-process-plugin-lifecycle.md"
   ],
