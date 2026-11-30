@@ -74,3 +74,7 @@ test("structured workflow steps reject unknown input selectors", () => {
 test("workflow steps reject undeclared extra properties", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"workflow","steps":[{"capability":"review","condition":true}], instructions: undefined })), { message: "Expected capability steps" })
 })
+
+test("compositions reject unknown output projections", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"command","steps":["review"],"result":"first", instructions: undefined })), { message: "Invalid composition result" })
+})
