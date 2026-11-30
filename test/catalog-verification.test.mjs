@@ -105,3 +105,12 @@ test('verify enforces release response byte limits', async (t) => {
   ]))
   await assert.rejects(new Catalog(url).verify(), /exceeds the byte limit/)
 })
+
+test('verify validates UTF8 release content before parsing or installing', async (t) => {
+  const { index } = await setup(t)
+  const { url } = await serve(t, new Map([
+    ['/catalog.json', JSON.stringify(index)],
+    ['/' + releaseName('review'), Buffer.from([255, 254])],
+  ]))
+  await assert.rejects(new Catalog(url).verify(), { code: 'ERR_ENCODING_INVALID_ENCODED_DATA' })
+})
