@@ -1,4 +1,5 @@
 import { fields, handleJsonRequest, jsonFailure, jsonRequestLimit, type JsonResponse } from './json-protocol.js'
+import { handleJsonLines } from './json-lines.js'
 import { id, isDigest, record } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { readManifestFile, type CapabilityStore } from './store.js'
@@ -31,23 +32,47 @@ async function stdinRequest(): Promise<string> {
   return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks, count))
 }
 
-export async function runJsonCli(store: CapabilityStore, args: string[]): Promise<JsonResponse> {
+export async function* runJsonCli(store: CapabilityStore, args: string[]): AsyncGenerator<JsonResponse> {
+  let approvals: string | undefined
+  let lines = false
+  let timeout: number | undefined
+  for (let index = 0; index < args.length; index++) {
+    const flag = args[index]
+    if (flag === '--lines' && !lines) lines = true
+    else if (flag === '--approvals' && approvals === undefined && args[index + 1] && !args[index + 1].startsWith('--')) {
+      approvals = args[++index]
+    } else if (flag === '--timeout-ms' && timeout === undefined && /^[1-9][0-9]{0,5}$/.test(args[index + 1] ?? '')) {
+      timeout = Number(args[++index])
+      if (timeout <= 120_000) continue
+      yield jsonFailure('invalid-request')
+      return
+    } else {
+      yield jsonFailure(flag === '--approvals' ? 'invalid-approvals' : 'invalid-request')
+      return
+    }
+  }
   let keys = new Set<string>()
-  if (args.length) {
-    if (args.length !== 2 || args[0] !== '--approvals') return jsonFailure('invalid-approvals')
+  if (approvals !== undefined) {
     try {
-      keys = approvalKeys(await readManifestFile(args[1]))
+      keys = approvalKeys(await readManifestFile(approvals))
     } catch {
-      return jsonFailure('invalid-approvals')
+      yield jsonFailure('invalid-approvals')
+      return
     }
   }
 
+  const runtime = new Runtime(store, { authorize: ({ scope, id, digest }) => keys.has([scope, id, digest].join(':')) })
+  const options = () => timeout === undefined ? {} : { signal: AbortSignal.timeout(timeout) }
+  if (lines) {
+    yield* handleJsonLines(runtime, process.stdin, options)
+    return
+  }
   let source: string
   try {
     source = await stdinRequest()
   } catch {
-    return jsonFailure('invalid-request')
+    yield jsonFailure('invalid-request')
+    return
   }
-  const runtime = new Runtime(store, { authorize: ({ scope, id, digest }) => keys.has([scope, id, digest].join(':')) })
-  return handleJsonRequest(runtime, source)
+  yield await handleJsonRequest(runtime, source, options())
 }

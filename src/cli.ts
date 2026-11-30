@@ -8,7 +8,7 @@ import { CapabilityStore, Registry, readManifestFile } from './store.js'
 
 const help = `Usage: capable <command>
 
-  json [--approvals <file>]  Read one JSON request from stdin
+  json [--lines] [--approvals <file>] [--timeout-ms <ms>]
 
   registry add <registry-directory> <manifest.json>
   registry list <registry-directory>
@@ -50,9 +50,11 @@ async function main(args: string[]): Promise<unknown> {
   }
 
   if (command === 'json') {
-    const result = await runJsonCli(store, args.slice(1))
-    if (!result.ok) process.exitCode = 1
-    process.stdout.write(JSON.stringify(result) + '\n')
+    for await (const result of runJsonCli(store, args.slice(1))) {
+      if (!result.ok) process.exitCode = 1
+      await new Promise<void>((resolve, reject) =>
+        process.stdout.write(JSON.stringify(result) + '\n', (error) => error ? reject(error) : resolve()))
+    }
     return
   }
 
