@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises'
-import { parseEnv } from 'node:util'
 import { acquireBridge, type AgentBridge, type PluginIdentity } from './bridge.js'
 import { id, type Json, type Scope } from './manifest.js'
 import { CapabilityStore, type Installed } from './store.js'
@@ -28,11 +26,6 @@ export type Host = {
 type Execution = (input: Json) => Promise<Json>
 type Binding = Installed & { plugin?: PluginIdentity; handler?: Handler }
 type Catalog = Map<string, Binding>
-
-export async function readDotEnvSecret(path: string, name: string): Promise<string | undefined> {
-  const values = parseEnv(await readFile(path, 'utf8'))
-  return Object.hasOwn(values, name) ? values[name] : undefined
-}
 
 export class Runtime {
   private readonly authorize: Host['authorize']

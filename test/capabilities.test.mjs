@@ -4,8 +4,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { parseEnv } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { CapabilityStore, Registry, Runtime, parseManifest, readDotEnvSecret } from '../dist/index.js'
+import { CapabilityStore, Registry, Runtime, parseManifest } from '../dist/index.js'
 
 function manifest(id, fields) {
   return JSON.stringify({ format: 1, id, version: '1.0.0', description: id, ...fields })
@@ -97,9 +98,9 @@ test('secret handler results, input mutations, and errors stay out of runtime ou
   await store.create('project', manifest('echo', { kind: 'tool', handler: 'echo' }))
   const runtime = new Runtime(store, {
     authorize: ({ id, scope }) => scope === 'project' && ['combined', 'secret-tool', 'echo'].includes(id),
-    secret: ({ id }, name) => {
+    secret: async ({ id }, name) => {
       assert.equal(id, 'secret-tool')
-      return readDotEnvSecret(dotenv, name)
+      return parseEnv(await readFile(dotenv, 'utf8'))[name]
     },
     handlers: new Map([
       ['secret-tool', (input, secrets) => {
