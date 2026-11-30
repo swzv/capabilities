@@ -9,6 +9,7 @@ Copy [the starter catalog](examples/catalog) into `docs/catalog` in your GitHub 
 ```sh
 capable registry add ./docs/catalog ./my-skill.json
 capable catalog build ./docs/catalog "My Capability Catalog"
+capable catalog verify ./docs/catalog/catalog.json
 ```
 
 Commit the directory, including its `.gitattributes`. The `cap-*.json -text` rule preserves the exact bytes Git stores for release files so line-ending conversion cannot change their digests.
@@ -21,6 +22,7 @@ Keep released manifest files unchanged once published. To update one, bump its v
 
 ```sh
 capable catalog list "https://OWNER.github.io/REPO/catalog/catalog.json"
+capable catalog verify "https://OWNER.github.io/REPO/catalog/catalog.json"
 capable catalog install project "https://OWNER.github.io/REPO/catalog/catalog.json" review-notes 1.0.0 YOUR_SHA256
 ```
 
@@ -38,4 +40,4 @@ Catalog installs add the declaration to the capability store. A tool or callable
 
 A release record contains `id`, `version`, `kind`, `description`, and a lowercase hexadecimal SHA-256 `digest`. It can also contain an HTTPS `homepage`. The corresponding file is `cap-<id>@<version>.json` next to the index. The digest covers the manifest's exact UTF-8 bytes. Browsing reads only the index. Installation validates the downloaded declaration against the selected record and the caller's digest.
 
-Catalog indexes can be up to 1 MiB and manifest files can be up to 256 KiB. Serve hosted catalogs over HTTPS. HTTP loopback URLs are supported for local testing.
+Catalog indexes can be up to 1 MiB and manifest files can be up to 256 KiB. Serve hosted catalogs over HTTPS. HTTP loopback URLs are supported for local testing. Verification reads every release referenced by the index and leaves installed capabilities untouched.
