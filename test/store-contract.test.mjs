@@ -26,3 +26,12 @@ test('registry discovery cannot install a mismatched release identity', async (t
   await writeFile(path, manifest('other'))
   await assert.rejects(registry.get('review', '1.0.0'), /release identity mismatch/)
 })
+
+test('pin replacement records only the newly selected version', async (t) => {
+  const { registry, store } = await project(t)
+  for (const version of ['1.0.0', '2.0.0']) {
+    const release = await registry.add(manifest('review', { version }))
+    await store.install('project', registry, 'review', version, release.digest)
+  }
+  assert.deepEqual((await store.list('project')).map(({ manifest }) => manifest.version), ['2.0.0'])
+})
