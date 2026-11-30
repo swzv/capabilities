@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { test } from 'node:test'
+import { AgentBridge, handleJsonRequest, modulePlugin } from '../dist/index.js'
+import { declaration, declare, manifest, project, runtime } from '../test-support/contracts.mjs'
+
+const skill = (id, instructions = id) => ({ manifest: manifest(id, { instructions }) })
+const tool = (id, handler, fields) => ({ manifest: declaration(id, { kind: 'tool', handler: id, ...fields }), handler })
+const comp = (id, fields) => ({ manifest: declaration(id, fields) })
+const aborted = () => AbortSignal.abort('private reason')
+
+async function setup(t, policy = {}) {
+  const fixture = await project(t)
+  const bridge = new AgentBridge(fixture.store, { authorizeLoad: () => true, ...policy })
+  return { ...fixture, bridge, host: runtime(fixture.store, { bridge }) }
+}
+
+test('planning a skill exposes its exact grant digest without applying authorization', async (t) => {
+  const { store } = await setup(t)
+  const saved = await store.create('project', manifest('read'))
+  const host = runtime(store, { authorize: () => assert.fail('plan asked for authorization') })
+  const [entry] = await host.plan('read')
+  assert.deepEqual([entry.scope, entry.id, entry.digest], ['project', 'read', saved.digest])
+})
