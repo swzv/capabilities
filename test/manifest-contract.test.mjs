@@ -22,3 +22,7 @@ test("manifest version rejects leading zero components", () => {
 test("manifest version rejects implicit prerelease negotiation", () => {
   assert.throws(() => parseManifest(manifest('review', { "version":"1.0.0-beta" })), { message: "Invalid capability metadata" })
 })
+
+test("manifest version limits numeric component width", () => {
+  assert.throws(() => parseManifest(manifest('review', { "version":"1000000000.0.0" })), { message: "Invalid capability metadata" })
+})
