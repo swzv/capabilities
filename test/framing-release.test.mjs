@@ -29,3 +29,7 @@ function launch(workspace, args, input) {
 test('line mode leaves an empty stream without a response', async (t) => {
   assert.deepEqual(codes(await collect([])), [])
 })
+
+test('line mode ignores empty chunks between data', async (t) => {
+  assert.deepEqual(codes(await collect(['', info, '', '\n', ''])), ['ok'])
+})
