@@ -3,7 +3,7 @@ import { constants } from 'node:fs'
 import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { id, manifestSizeLimit, parseManifest, version, type Manifest, type Scope } from './manifest.js'
+import { id, isDigest, manifestSizeLimit, parseManifest, version, type Manifest, type Scope } from './manifest.js'
 import { writeAtomic } from './atomic-file.js'
 
 export type Release = { manifest: Manifest; digest: string }
@@ -122,7 +122,7 @@ export class CapabilityStore {
   }
 
   async install(scope: Scope, registry: Pick<Registry, 'get'>, name: string, pin: string, digest: string): Promise<Installed> {
-    if (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) {
+    if (!isDigest(digest)) {
       throw new Error('Registry release digest mismatch: expected lowercase SHA-256')
     }
     const entry = await registry.get(name, pin)

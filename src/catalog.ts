@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { writeAtomic } from './atomic-file.js'
-import { homepage, id, manifestSizeLimit, version, type Manifest } from './manifest.js'
+import { homepage, id, isDigest, manifestSizeLimit, record, version, type Manifest } from './manifest.js'
 import { readManifestFile, Registry, registryFilename, release, type Release } from './store.js'
 
 export type CatalogEntry = Pick<Manifest, 'id' | 'version' | 'kind' | 'description' | 'homepage'> & { digest: string }
@@ -10,10 +10,6 @@ export type CatalogIndex = { format: 1; name: string; releases: CatalogEntry[] }
 const indexLimit = 1024 * 1024
 const kinds = new Set<string>(['tool', 'skill', 'command', 'agent', 'workflow', 'hook'])
 
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function parseIndex(source: string): CatalogIndex {
   let data: unknown
   try {
@@ -21,16 +17,16 @@ function parseIndex(source: string): CatalogIndex {
   } catch {
     throw new Error('Invalid catalog JSON')
   }
-  if (!object(data) || data.format !== 1 || typeof data.name !== 'string' || !data.name.trim()
+  if (!record(data) || data.format !== 1 || typeof data.name !== 'string' || !data.name.trim()
     || data.name.length > 120 || !Array.isArray(data.releases)) throw new Error('Invalid catalog index')
 
   const entries = new Map<string, CatalogEntry>()
   for (const entry of data.releases) {
-    if (!object(entry) || !id(entry.id) || !version(entry.version)
+    if (!record(entry) || !id(entry.id) || !version(entry.version)
       || typeof entry.kind !== 'string' || !kinds.has(entry.kind)
       || typeof entry.description !== 'string' || !entry.description.trim()
       || (entry.homepage !== undefined && !homepage(entry.homepage))
-      || typeof entry.digest !== 'string' || !/^[0-9a-f]{64}$/.test(entry.digest)) {
+      || !isDigest(entry.digest)) {
       throw new Error('Invalid catalog release')
     }
     const key = registryFilename(entry.id, entry.version)

@@ -1,4 +1,4 @@
-import { id, type Json, type Scope } from './manifest.js'
+import { id, record, type Json, type Scope } from './manifest.js'
 import { RuntimeError, type Runtime } from './runtime.js'
 
 export const jsonRequestLimit = 256 * 1024
@@ -22,10 +22,6 @@ export type JsonResponse =
 
 export function jsonFailure(code: keyof typeof messages): JsonResponse {
   return { version: 1, ok: false, error: { code, message: messages[code] } }
-}
-
-export function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 export function fields(value: Record<string, unknown>, allowed: string[]): boolean {

@@ -40,7 +40,11 @@ export function homepage(value: unknown): value is string {
   }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
+export function isDigest(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+}
+
+export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 

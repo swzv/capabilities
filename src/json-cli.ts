@@ -1,5 +1,5 @@
-import { fields, handleJsonRequest, jsonFailure, jsonRequestLimit, record, type JsonResponse } from './json-protocol.js'
-import { id } from './manifest.js'
+import { fields, handleJsonRequest, jsonFailure, jsonRequestLimit, type JsonResponse } from './json-protocol.js'
+import { id, isDigest, record } from './manifest.js'
 import { Runtime } from './runtime.js'
 import { readManifestFile, type CapabilityStore } from './store.js'
 
@@ -12,7 +12,7 @@ function approvalKeys(source: string): Set<string> {
   for (const entry of data.grants) {
     if (!record(entry) || !fields(entry, ['scope', 'id', 'digest'])
       || (entry.scope !== 'project' && entry.scope !== 'global') || !id(entry.id)
-      || typeof entry.digest !== 'string' || !/^[0-9a-f]{64}$/.test(entry.digest)) {
+      || !isDigest(entry.digest)) {
       throw new Error('Invalid approval entry')
     }
     keys.add([entry.scope, entry.id, entry.digest].join(':'))
