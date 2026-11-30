@@ -169,3 +169,8 @@ test('wire rejects dispatch with invalid event case', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"dispatch\",\"event\":\"Save\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects dispatch with a capability ID', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"dispatch\",\"event\":\"save\",\"id\":\"skill\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
