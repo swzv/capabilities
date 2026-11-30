@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { handleJsonLines } from '../dist/index.js'
+import { project } from '../test-support/contracts.mjs'
+
+const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url))
+const info = '{"version":1,"op":"info"}'
+const list = '{"version":1,"op":"list"}'
+const host = { list: async () => [], invoke: async (_id, input) => input }
+const responseCode = (response) => response.ok ? 'ok' : response.error.code
+const codes = (results) => results.map(responseCode)
+
+async function* chunks(parts) {
+  for (const part of parts) yield Buffer.from(part)
+}
+
+async function collect(parts, runtime = host, options) {
+  const results = []
+  for await (const response of handleJsonLines(runtime, chunks(parts), options)) results.push(response)
+  return results
+}
+
+function launch(workspace, args, input) {
+  return spawnSync(process.execPath, [cli, 'json', ...args], { cwd: workspace, input, encoding: 'utf8' })
+}
+
+test('line mode leaves an empty stream without a response', async (t) => {
+  assert.deepEqual(codes(await collect([])), [])
+})
