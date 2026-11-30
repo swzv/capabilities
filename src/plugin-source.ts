@@ -15,7 +15,11 @@ export function modulePlugin(path: string): PluginLoader {
   }
 }
 
-export function manifestPlugin(path: string): PluginLoader {
-  const entry = resolve(path)
-  return async () => ({ contributions: [{ manifest: await readManifestFile(entry) }] })
+export function manifestPlugin(path: string, ...additionalPaths: string[]): PluginLoader {
+  const entries = [path, ...additionalPaths].map((entry) => resolve(entry))
+  return async () => {
+    const contributions = []
+    for (const entry of entries) contributions.push({ manifest: await readManifestFile(entry) })
+    return { contributions }
+  }
 }
