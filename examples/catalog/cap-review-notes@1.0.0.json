@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "review-notes",
+  "version": "1.0.0",
+  "kind": "skill",
+  "description": "Turn review notes into a short checklist",
+  "instructions": "Group related notes and turn each unresolved item into a concrete checklist entry."
+}

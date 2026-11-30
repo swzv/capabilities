@@ -17,6 +17,8 @@ All manifests require `format` (the number `1`), `id`, `version`, `kind`, and a 
 
 `secrets` contains names matching `[A-Z_][A-Z0-9_]{0,63}`. A manifest can declare names only. Optional `markers` lists project-root file or directory names, using up to 128 ASCII letters, digits, underscores, hyphens, or periods. Names cannot start with `..` or end with `.`. The project scan matches any listed marker by exact name, ignores symlink entries, and suggests the highest matching version per ID that has no installation in either scope.
 
+An optional `homepage` links to a publisher's documentation using an HTTPS URL without embedded credentials.
+
 ## Registry and installation
 
 A filesystem registry stores `cap-<id>@<version>.json` releases. The registry refuses to replace an existing release. Installers check that the manifest identity matches the filename and that the digest matches the requested digest. The caller selects a trusted registry and digest. A digest establishes content identity, with publisher trust supplied separately by the caller.

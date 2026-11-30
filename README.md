@@ -4,6 +4,8 @@ Tink Capabilities is an in-process bridge for agent skills, tools, commands, cal
 
 [Host integration guide](ADAPTERS.md) covers live registration, plugin loaders, and skill reloads. [Manifest specification](SPEC.md)
 
+[Capability Catalog](CATALOG.md) explains how to publish your own catalog on GitHub and install releases from any catalog you choose.
+
 ## Quick start
 
 Requires Node.js 22.18 or later. From this repository, run `npm ci` and `npm run build`. The examples use `node dist/cli.js`. A package installation also exposes the `tink-capabilities` command.

@@ -20,6 +20,8 @@
     "dist",
     "SPEC.md",
     "ADAPTERS.md",
+    "CATALOG.md",
+    "examples/catalog",
     "docs/research/in-process-plugin-lifecycle.md"
   ],
   "scripts": {

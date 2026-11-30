@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Starter Capability Catalog",
+  "releases": [
+    {
+      "id": "review-notes",
+      "version": "1.0.0",
+      "kind": "skill",
+      "description": "Turn review notes into a short checklist",
+      "digest": "c67227c36b936c14adb0fcd0dcaa4cbd8df1f6abec2cf86a709c9d12b566baea"
+    }
+  ]
+}
