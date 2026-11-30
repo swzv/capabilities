@@ -38,3 +38,8 @@ test('MCP prompts reject numeric arguments before opening a server', async (t) =
   const prompt = mcpHandler(binding({ operation: 'prompt', name: 'welcome' }))
   await assert.rejects(prompt({ name: 3 }, {}, invocation), /arguments must be strings/)
 })
+
+test('MCP resources refuse model selected URI overrides', async (t) => {
+  const resource = mcpHandler(binding({ operation: 'resource', uri: 'fixture://about' }))
+  await assert.rejects(resource({ uri: 'fixture://private' }, {}, invocation), /takes no input/)
+})
