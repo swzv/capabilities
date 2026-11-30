@@ -164,3 +164,8 @@ test('wire rejects invocation with request supplied timeout', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"invoke\",\"id\":\"skill\",\"timeoutMs\":2}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects dispatch with invalid event case', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"dispatch\",\"event\":\"Save\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
