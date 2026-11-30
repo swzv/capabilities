@@ -151,3 +151,9 @@ test('event planning validates event IDs before accessing the store', async (t) 
   store.list = () => assert.fail('invalid event touched storage')
   await assert.rejects(host.planDispatch('on:save'), /Invalid hook event/)
 })
+
+test('aborted invocation stops before store lookup', async (t) => {
+  const { store, host } = await setup(t)
+  store.list = () => assert.fail('cancelled call touched storage')
+  await assert.rejects(host.invoke('read', null, undefined, { signal: aborted() }), { code: 'cancelled' })
+})
