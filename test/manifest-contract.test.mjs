@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { parseManifest } from '../dist/index.js'
+import { declaration, manifest } from '../test-support/contracts.mjs'
+
+test("manifest format rejects string versions", () => {
+  assert.throws(() => parseManifest(manifest('review', { "format":"1" })), { message: "Invalid capability metadata" })
+})
