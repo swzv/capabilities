@@ -34,3 +34,8 @@ test('wire rejects numeric operation', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":7}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects top level null', async () => {
+  const reply = await handleJsonRequest(noRuntime, "null")
+  assert.equal(reply.error.code, 'invalid-request')
+})
