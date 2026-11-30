@@ -46,3 +46,7 @@ test("unknown manifest fields fail closed", () => {
 test("registry markers reject directory separators", () => {
   assert.throws(() => parseManifest(manifest('review', { "markers":["docs/guide"] })), { message: "Invalid capability metadata" })
 })
+
+test("registry markers reject trailing Windows dots", () => {
+  assert.throws(() => parseManifest(manifest('review', { "markers":["package.json."] })), { message: "Invalid capability metadata" })
+})
