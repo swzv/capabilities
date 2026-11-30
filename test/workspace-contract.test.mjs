@@ -143,3 +143,14 @@ test('workspace text reads reject invalid UTF8', async (t) => {
   await writeFile(join(workspace, 'binary.txt'), Uint8Array.from([255, 254]))
   await assert.rejects(files(workspace).read('binary.txt'), { code: 'ERR_ENCODING_INVALID_ENCODED_DATA' })
 })
+
+test('workspace operations reject linked parent directories', async (t) => {
+  const { root, workspace } = await project(t)
+  const outside = join(root, 'outside')
+  await mkdir(outside)
+  await writeFile(join(outside, 'notes.txt'), 'outside')
+  await symlink(outside, join(workspace, 'linked'), 'junction')
+  const { read, write } = files(workspace)
+  await assert.rejects(read('linked/notes.txt'), /crosses a link/)
+  await assert.rejects(write('linked/new.txt', 'wrong'), /crosses a link/)
+})
