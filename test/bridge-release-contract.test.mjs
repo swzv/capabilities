@@ -138,3 +138,18 @@ test('preflight failures release every speculative plugin lease', async (t) => {
   await bridge.drain()
   assert.equal(disposed, true)
 })
+
+test('identical callbacks can subscribe and unsubscribe independently', async (t) => {
+  const { bridge } = await setup(t)
+  let calls = 0
+  const listener = () => { calls++ }
+  const first = bridge.subscribe(listener)
+  const second = bridge.subscribe(listener)
+  first()
+  await bridge.load('project', 'active', () => ({ contributions: [] }))
+  assert.equal(calls, 1)
+  second()
+  bridge.remove('project', 'active')
+  await Promise.resolve()
+  assert.equal(calls, 1)
+})
