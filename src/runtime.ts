@@ -14,7 +14,7 @@ export type Invocation = Readonly<{
   secrets: readonly string[]
 }>
 
-export type Handler = (input: Json, secrets: Readonly<Record<string, string>>) => Json | Promise<Json>
+export type Handler = (input: Json, secrets: Readonly<Record<string, string>>, invocation: Invocation) => Json | Promise<Json>
 export type Host = {
   authorize: (invocation: Invocation) => boolean | Promise<boolean>
   handlers?: ReadonlyMap<string, Handler>
@@ -117,14 +117,14 @@ export class Runtime {
 
   private async callHandler(call: Handler, approval: Invocation, input: Json): Promise<Json> {
     const secrets: Record<string, string> = Object.create(null)
-    if (!approval.secrets.length) return call(structuredClone(input), Object.freeze(secrets))
+    if (!approval.secrets.length) return call(structuredClone(input), Object.freeze(secrets), approval)
     try {
       for (const name of approval.secrets) {
         const value = await this.secret?.(approval, name)
         if (typeof value !== 'string') throw new Error('Secret unavailable')
         secrets[name] = value
       }
-      await call(structuredClone(input), Object.freeze(secrets))
+      await call(structuredClone(input), Object.freeze(secrets), approval)
       return { ok: true }
     } catch {
       throw new Error(`Secret-backed handler failed: ${approval.id}`)
