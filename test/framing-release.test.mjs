@@ -49,3 +49,7 @@ test('line mode accepts CRLF separators split across chunks', async (t) => {
 test('line mode rejects an unterminated final request', async (t) => {
   assert.deepEqual(codes(await collect([info])), ['invalid-request'])
 })
+
+test('line mode preserves completed replies before an incomplete tail', async (t) => {
+  assert.deepEqual(codes(await collect([info + '\n' + list])), ['ok', 'invalid-request'])
+})
