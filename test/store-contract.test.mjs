@@ -52,3 +52,11 @@ test('concurrent scope creation cannot overwrite the winning manifest', async (t
   assert.equal(creations.find(({ status }) => status === 'rejected').reason.code, 'EEXIST')
   assert.equal((await store.list('project'))[0].digest, creations.find(({ status }) => status === 'fulfilled').value.digest)
 })
+
+test('registry reshaping respects an existing global installation', async (t) => {
+  const { registry, store, workspace } = await project(t)
+  await store.create('global', manifest('review'))
+  await registry.add(manifest('review', { version: '2.0.0', markers: ['package.json'] }))
+  await writeFile(join(workspace, 'package.json'), '{}')
+  assert.deepEqual(await store.reshape(registry), [])
+})
