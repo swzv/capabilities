@@ -4,7 +4,7 @@ import type { Handler } from './runtime.js'
 
 export type { McpConnection, McpEndpoint } from './mcp-transport.js'
 
-type Operation = { operation: 'tool'; name: string } | { operation: 'resource'; uri: string }
+type Operation = { operation: 'tool' | 'prompt'; name: string } | { operation: 'resource'; uri: string }
 export type McpBinding = McpConnection & Operation
 
 function argumentsObject(input: Json): Record<string, Json> | undefined {
@@ -19,6 +19,16 @@ function protocolOutput(value: unknown): Json {
   return JSON.parse(result) as Json
 }
 
+function promptArguments(input: Json): Record<string, string> | undefined {
+  const params = argumentsObject(input)
+  if (!params) return
+  const entries = Object.entries(params)
+  if (!entries.every((entry): entry is [string, string] => typeof entry[1] === 'string')) {
+    throw new Error('MCP prompt arguments must be strings')
+  }
+  return Object.fromEntries(entries)
+}
+
 export function mcpHandler(binding: McpBinding): Handler {
   const target = binding.operation === 'resource' ? binding.uri : binding.name
   if (!target.trim()) throw new Error('Expected a nonempty MCP target')
@@ -27,6 +37,12 @@ export function mcpHandler(binding: McpBinding): Handler {
     return async (input, secrets) => {
       if (input !== null) throw new Error('An MCP resource takes no input')
       return connect(secrets, async (client, timeout) => protocolOutput(await client.readResource({ uri: target }, { timeout })))
+    }
+  }
+  if (binding.operation === 'prompt') {
+    return async (input, secrets) => {
+      const params = promptArguments(input)
+      return connect(secrets, async (client, timeout) => protocolOutput(await client.getPrompt({ name: target, arguments: params }, { timeout })))
     }
   }
   return async (input, secrets) => {
