@@ -24,6 +24,7 @@ type ActivePlugin = {
   dispose?: PluginGeneration['dispose']
   leases: number
   retired: boolean
+  complete?: () => void
 }
 
 export const acquireBridge = Symbol('acquire bridge snapshot')
@@ -32,6 +33,7 @@ export class AgentBridge {
   private readonly active = new Map<string, ActivePlugin>()
   private readonly updating = new Set<string>()
   private readonly listeners = new Set<ChangeListener>()
+  private readonly draining = new Set<Promise<void>>()
 
   constructor(readonly store: CapabilityStore, private readonly policy: BridgePolicy) {}
 
@@ -66,6 +68,10 @@ export class AgentBridge {
   subscribe(listener: ChangeListener): () => void {
     this.listeners.add(listener)
     return () => { this.listeners.delete(listener) }
+  }
+
+  async drain(): Promise<void> {
+    await Promise.all(this.draining)
   }
 
   [acquireBridge]() {
@@ -130,6 +136,12 @@ export class AgentBridge {
 
   private retire(plugin: ActivePlugin): void {
     plugin.retired = true
+    const { promise, resolve } = Promise.withResolvers<void>()
+    plugin.complete = () => {
+      this.draining.delete(promise)
+      resolve()
+    }
+    this.draining.add(promise)
     if (!plugin.leases) this.dispose(plugin)
   }
 
@@ -146,11 +158,16 @@ export class AgentBridge {
 
   private dispose(plugin: ActivePlugin): void {
     const dispose = plugin.dispose
+    const complete = plugin.complete
     plugin.dispose = undefined
-    if (!dispose) return
+    plugin.complete = undefined
+    if (!dispose) {
+      complete?.()
+      return
+    }
     void Promise.resolve().then(dispose).catch((error: unknown) => {
       this.policy.onDisposeError?.(plugin.identity, error)
-    }).catch(() => undefined)
+    }).catch(() => undefined).finally(complete)
   }
 }
 
