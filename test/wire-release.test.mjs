@@ -24,3 +24,8 @@ test('wire rejects missing operation', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects unknown operation', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"remove\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
