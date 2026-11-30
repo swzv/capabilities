@@ -6,3 +6,7 @@ import { declaration, manifest } from '../test-support/contracts.mjs'
 test("manifest format rejects string versions", () => {
   assert.throws(() => parseManifest(manifest('review', { "format":"1" })), { message: "Invalid capability metadata" })
 })
+
+test("capability identifiers reject uppercase aliases", () => {
+  assert.throws(() => parseManifest(manifest('review', { "id":"Review" })), { message: "Invalid capability metadata" })
+})
