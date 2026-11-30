@@ -4,7 +4,7 @@ import type { PluginLoader } from './bridge.js'
 import { readManifestFile } from './store.js'
 
 export function modulePlugin(path: string | URL): PluginLoader {
-  if (path instanceof URL && (path.protocol !== 'file:' || path.search || path.hash)) {
+  if (path instanceof URL && (path.protocol !== 'file:' || path.hostname || path.search || path.hash)) {
     throw new Error('Expected a local file URL for the plugin entry')
   }
   const entry = path instanceof URL ? fileURLToPath(path) : resolve(path)

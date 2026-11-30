@@ -391,3 +391,7 @@ test('cancelled storage lookups do not report a misleading missing capability', 
   store.list = async () => { controller.abort(); return [] }
   await assert.rejects(host.invoke('missing', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('module source helpers reject file URLs with remote hosts', () => {
+  assert.throws(() => modulePlugin(new URL('file://server/share/plugin.mjs')), /Expected a local file URL/)
+})
