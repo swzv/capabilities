@@ -89,3 +89,17 @@ test('last result projection returns the final value without an array', async (t
   await store.create('project', manifest('last', { instructions: 'last' }))
   assert.deepEqual(await runtime(store).invoke('compose'), { instructions: 'last' })
 })
+
+test('duplicate workflow occurrences authorize once but execute twice', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'compose', { kind: 'workflow', steps: ['echo', 'echo'] })
+  await declare(store, 'echo', { kind: 'tool', handler: 'echo' })
+  const approvals = []
+  let called = 0
+  const host = runtime(store, {
+    authorize: ({ id }) => { approvals.push(id); return true },
+    handlers: new Map([['echo', () => ++called]]),
+  })
+  assert.deepEqual(await host.invoke('compose'), [1, 2])
+  assert.deepEqual(approvals, ['compose', 'echo'])
+})
