@@ -127,3 +127,10 @@ test('shell line mode preserves reply order after a bad request', async (t) => {
   assert.equal(result.status, 1, result.stderr)
   assert.deepEqual(codes(result.stdout.trim().split('\n').map((line) => JSON.parse(line))), ['ok', 'invalid-request', 'ok'])
 })
+
+test('shell line mode rejects duplicate options', async (t) => {
+  const { workspace } = await project(t)
+  const result = launch(workspace, ['--lines', '--lines'], info + '\n')
+  assert.equal(result.status, 1)
+  assert.equal(JSON.parse(result.stdout).error.code, 'invalid-request')
+})
