@@ -70,3 +70,7 @@ test("compositions reject empty execution plans", () => {
 test("structured workflow steps reject unknown input selectors", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"workflow","steps":[{"capability":"review","input":"current"}], instructions: undefined })), { message: "Expected capability steps" })
 })
+
+test("workflow steps reject undeclared extra properties", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"workflow","steps":[{"capability":"review","condition":true}], instructions: undefined })), { message: "Expected capability steps" })
+})
