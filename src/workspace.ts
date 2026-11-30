@@ -1,12 +1,14 @@
 import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { writeAtomic } from './atomic-file.js'
 import type { Json } from './manifest.js'
 import type { Handler, Invocation } from './runtime.js'
 import { resolveWorkspaceFile, workspacePath } from './workspace-path.js'
 
 export type WorkspaceAccess = {
   root: string
-  authorize: (operation: 'read' | 'write', path: string, request: Invocation) => boolean | Promise<boolean>
+  authorize: (operation: 'read' | 'write' | 'replace', path: string, request: Invocation) => boolean | Promise<boolean>
   maxBytes?: number
 }
 
@@ -17,11 +19,12 @@ function objectInput(input: Json): Record<string, Json> {
 
 export function workspaceHandlers({ root, authorize, maxBytes = 256 * 1024 }: WorkspaceAccess): Map<string, Handler> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 16 * 1024 * 1024) throw new Error('Invalid file size limit')
+  const workspaceRoot = resolve(root)
 
   const read: Handler = async (input, _secrets, request) => {
     const path = workspacePath(objectInput(input).path)
     if (await authorize('read', path, request) !== true) throw new Error('Workspace read denied')
-    const target = await resolveWorkspaceFile(root, path)
+    const target = await resolveWorkspaceFile(workspaceRoot, path)
     if (!(await lstat(target)).isFile()) throw new Error('Expected a regular workspace file')
     const file = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
     try {
@@ -43,5 +46,21 @@ export function workspaceHandlers({ root, authorize, maxBytes = 256 * 1024 }: Wo
     }
   }
 
-  return new Map([['read-file', read]])
+  const write: Handler = async (input, _secrets, request) => {
+    const { path: rawPath, text, overwrite = false } = objectInput(input)
+    const path = workspacePath(rawPath)
+    if (typeof text !== 'string' || typeof overwrite !== 'boolean') throw new Error('Expected text and an optional overwrite flag')
+    const bytes = Buffer.byteLength(text, 'utf8')
+    if (bytes > maxBytes) throw new Error('Workspace file exceeds size limit')
+    if (await authorize('write', path, request) !== true) throw new Error('Workspace write denied')
+    if (overwrite && await authorize('replace', path, request) !== true) throw new Error('Workspace replacement denied')
+    const target = await resolveWorkspaceFile(workspaceRoot, path)
+    const existing = await lstat(target).catch((error: unknown) => {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
+    })
+    if (existing && (!existing.isFile() || existing.nlink !== 1)) throw new Error('Expected a regular workspace file without links')
+    await writeAtomic(target, text, overwrite, existing?.mode && (existing.mode & 0o777))
+    return { path, bytes }
+  }
+  return new Map([['read-file', read], ['write-file', write]])
 }
