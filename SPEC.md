@@ -39,4 +39,8 @@ A host may register a group of manifests and executable bindings as a plugin. Wi
 
 Activation requires host authorization before the loader runs. Validate a complete generation before publishing its bindings. Reload atomically swaps the generation and leaves the prior one active on failure. Removal clears the live bindings from future lookups. Each invocation or dispatch uses one bridge snapshot throughout its execution plan. Retired generations release their resources after all calls using them complete.
 
+During planning, reserve the plugin generations that may be referenced by the snapshot. Once the plan resolves, keep reservations for its actual dependencies until invocation completes. A host can await the cleanup of already-retired generations without stopping an active host.
+
+Effective discovery uses the same live, stored, and scope precedence as invocation. It exposes copies of declaration metadata and release identities. Executable bindings stay in the host runtime.
+
 Bind approval of live capabilities to the active plugin revision. In the TypeScript implementation, the approval digest hashes UTF-8 bytes consisting of `plugin`, a zero byte, a generated revision UUID, a zero byte, and the exact manifest text. This digest is an invocation identity. Stored release digests remain hashes of manifest bytes alone.
