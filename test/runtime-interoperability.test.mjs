@@ -278,3 +278,13 @@ test('cancelled calls retain plugin resources until the handler settles', async 
   await bridge.drain()
   assert.equal(disposed, true)
 })
+
+test('bridge close is idempotent and removes every active scope', async (t) => {
+  const { bridge } = await setup(t)
+  await bridge.load('global', 'first', () => ({ contributions: [skill('first')] }))
+  await bridge.load('project', 'second', () => ({ contributions: [skill('second')] }))
+  const closing = bridge.close()
+  assert.equal(bridge.close(), closing)
+  assert.deepEqual(bridge.list(), [])
+  await closing
+})
