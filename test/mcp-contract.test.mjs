@@ -55,3 +55,10 @@ test('MCP catalogs filter names across paginated discovery', async (t) => {
   assert.deepEqual(result.prompts.map(({ name }) => name), ['welcome'])
   assert.deepEqual(result.resources.map(({ uri }) => uri), ['fixture://about'])
 })
+
+test('MCP catalog allowlists are fixed at host registration', async (t) => {
+  const tools = ['echo']
+  const catalog = mcpCatalogHandler({ endpoint: stdio, protocol: 'legacy', tools })
+  tools.push('hidden')
+  assert.deepEqual((await catalog(null, {}, invocation)).tools.map(({ name }) => name), ['echo'])
+})
