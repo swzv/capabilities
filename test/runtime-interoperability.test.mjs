@@ -139,3 +139,9 @@ test('planning validates IDs before accessing the store', async (t) => {
   store.list = () => assert.fail('invalid ID touched storage')
   await assert.rejects(host.plan('bad/name'), /Invalid capability ID/)
 })
+
+test('planning validates explicit scope before accessing the store', async (t) => {
+  const { store, host } = await setup(t)
+  store.list = () => assert.fail('invalid scope touched storage')
+  await assert.rejects(host.plan('read', 'user'), /Unknown capability scope/)
+})
