@@ -61,3 +61,7 @@ test('workspace paths reject control characters', () => {
 test('workspace paths block nested environment variants', () => {
   assert.throws(() => workspacePath("docs/.ENV.local"), { message: 'Protected workspace path' })
 })
+
+test('workspace paths block Git metadata', () => {
+  assert.throws(() => workspacePath("repo/.git/config"), { message: 'Protected workspace path' })
+})
