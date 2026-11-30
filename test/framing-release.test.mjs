@@ -81,3 +81,7 @@ test('line mode accepts frames exactly at the byte limit', async (t) => {
 test('line mode discards an oversized frame and resumes at its delimiter', async (t) => {
   assert.deepEqual(codes(await collect([' '.repeat(256 * 1024), '  \n' + info + '\n'])), ['invalid-request', 'ok'])
 })
+
+test('line mode reports an oversized unterminated final frame once', async (t) => {
+  assert.deepEqual(codes(await collect([' '.repeat(256 * 1024 + 1)])), ['invalid-request'])
+})
