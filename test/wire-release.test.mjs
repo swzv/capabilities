@@ -189,3 +189,11 @@ test('wire rejects request with a top level prototype field', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"list\",\"__proto__\":{\"scope\":\"global\"}}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('protocol info remains available without a capability store', async () => {
+  const reply = await handleJsonRequest(noRuntime, text('info'))
+  assert.deepEqual(reply.result, {
+    protocol: 1, operations: ['info', 'list', 'plan', 'plan-event', 'invoke', 'dispatch'],
+    maxRequestBytes: 262144, maxResponseBytes: 1048576,
+  })
+})
