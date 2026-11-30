@@ -70,3 +70,12 @@ test('CLI setup creates and removes global installations', async (t) => {
   assert.deepEqual(JSON.parse(runCli('reshape', 'list').stdout), [])
   assert.deepEqual(JSON.parse(runCli('setup', 'remove', 'review').stdout), { removed: true })
 })
+
+test('CLI input errors do not print payload excerpts', async (t) => {
+  const { runCli, workspace } = await project(t)
+  await writeFile(join(workspace, 'input.json'), 'SECRET_VALUE=private')
+  const result = runCli('run', 'project', 'review', '--input', 'input.json')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Invalid invocation input JSON/)
+  assert.doesNotMatch(result.stderr, /SECRET_VALUE|private/)
+})
