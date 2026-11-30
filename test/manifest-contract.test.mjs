@@ -58,3 +58,7 @@ test("tools require a valid host handler identifier", () => {
 test("secret declarations use portable environment names", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"agent","handler":"delegate","secrets":["my-token"], instructions: undefined })), { message: "Invalid handler or secret name" })
 })
+
+test("hooks require a valid event identifier", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"hook","event":"file:save","steps":["review"], instructions: undefined })), { message: "A hook requires an event name" })
+})
