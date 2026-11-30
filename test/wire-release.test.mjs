@@ -149,3 +149,8 @@ test('wire rejects invocation with array ID', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"invoke\",\"id\":[\"skill\"]}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects invocation with blank ID', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"invoke\",\"id\":\"\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
