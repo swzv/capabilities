@@ -85,3 +85,7 @@ test('line mode discards an oversized frame and resumes at its delimiter', async
 test('line mode reports an oversized unterminated final frame once', async (t) => {
   assert.deepEqual(codes(await collect([' '.repeat(256 * 1024 + 1)])), ['invalid-request'])
 })
+
+test('line mode treats escaped newlines as payload data', async (t) => {
+  assert.deepEqual(codes(await collect(['{"version":1,"op":"invoke","id":"echo","input":"a\\nb"}\n'])), ['ok'])
+})
