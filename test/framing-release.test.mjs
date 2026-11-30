@@ -89,3 +89,10 @@ test('line mode reports an oversized unterminated final frame once', async (t) =
 test('line mode treats escaped newlines as payload data', async (t) => {
   assert.deepEqual(codes(await collect(['{"version":1,"op":"invoke","id":"echo","input":"a\\nb"}\n'])), ['ok'])
 })
+
+test('line mode decodes UTF8 code points spanning chunks', async (t) => {
+  const message = Buffer.from('{"version":1,"op":"invoke","id":"echo","input":"雪"}\n')
+  const index = message.indexOf(Buffer.from('雪'))
+  const output = await collect([message.subarray(0, index + 1), message.subarray(index + 1)])
+  assert.equal(output[0].result, '雪')
+})
