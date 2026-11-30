@@ -206,3 +206,20 @@ test('plugin hooks delegate to external tools and agents through the active brid
   bridge.remove('project', 'extensions')
   assert.deepEqual(await host.dispatch('save', { title: ' draft ' }), [])
 })
+
+test('disposal errors reach the host after a plugin is removed', async (t) => {
+  const { store } = await project(t)
+  const reported = Promise.withResolvers()
+  const bridge = new AgentBridge(store, {
+    authorizeLoad: () => true,
+    onDisposeError: (plugin, error) => reported.resolve({ plugin, error }),
+  })
+  const failure = new Error('cleanup failed')
+  const plugin = await bridge.load('project', 'skill', () => ({
+    contributions: [skill('review', 'text')],
+    dispose: async () => { throw failure },
+  }))
+  assert.equal(bridge.remove('project', 'skill'), true)
+  assert.deepEqual(await reported.promise, { plugin, error: failure })
+  assert.deepEqual(bridge.list(), [])
+})
