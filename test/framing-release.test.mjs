@@ -96,3 +96,9 @@ test('line mode decodes UTF8 code points spanning chunks', async (t) => {
   const output = await collect([message.subarray(0, index + 1), message.subarray(index + 1)])
   assert.equal(output[0].result, '雪')
 })
+
+test('line mode uses bytes rather than characters for frame limits', async (t) => {
+  const input = JSON.stringify({ version: 1, op: 'invoke', id: 'echo', input: '雪'.repeat(100_000) })
+  assert.ok(input.length < 256 * 1024)
+  assert.deepEqual(codes(await collect([input + '\n'])), ['invalid-request'])
+})
