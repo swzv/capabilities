@@ -66,3 +66,7 @@ test("hooks require a valid event identifier", () => {
 test("compositions reject empty execution plans", () => {
   assert.throws(() => parseManifest(manifest('review', { "kind":"workflow","steps":[], instructions: undefined })), { message: "Expected capability steps" })
 })
+
+test("structured workflow steps reject unknown input selectors", () => {
+  assert.throws(() => parseManifest(manifest('review', { "kind":"workflow","steps":[{"capability":"review","input":"current"}], instructions: undefined })), { message: "Expected capability steps" })
+})
