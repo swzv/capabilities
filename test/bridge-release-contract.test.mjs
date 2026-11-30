@@ -153,3 +153,16 @@ test('identical callbacks can subscribe and unsubscribe independently', async (t
   await Promise.resolve()
   assert.equal(calls, 1)
 })
+
+test('new subscriptions do not receive previously queued notifications', async (t) => {
+  const { bridge } = await setup(t)
+  await bridge.load('project', 'active', () => ({ contributions: [] }))
+  const received = []
+  const listener = (event) => { received.push(event.action) }
+  const off = bridge.subscribe(listener)
+  bridge.remove('project', 'active')
+  off()
+  bridge.subscribe(listener)
+  await Promise.resolve()
+  assert.deepEqual(received, [])
+})
