@@ -117,3 +117,11 @@ test('workspace replacements require independent approval', async (t) => {
   assert.deepEqual(operations, ['write', 'write', 'replace'])
   assert.equal(await readFile(join(workspace, 'notes.txt'), 'utf8'), 'first')
 })
+
+test('approved workspace replacements remove stale tail bytes', async (t) => {
+  const { workspace } = await project(t)
+  const { read, write } = files(workspace)
+  await write('notes.txt', 'first version')
+  await write('notes.txt', 'new', true)
+  assert.equal((await read('notes.txt')).text, 'new')
+})
