@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, readFile, readdir, unlink } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { id, parseManifest, version, type Manifest, type Scope } from './manifest.js'
@@ -22,9 +23,25 @@ async function directory(path: string, create: boolean): Promise<boolean> {
 }
 
 export async function readManifestFile(path: string): Promise<string> {
+  const limit = 256 * 1024 + 65
   const entry = await lstat(path)
-  if (!entry.isFile() || entry.size > 256 * 1024 + 65) throw new Error(`Invalid capability file at ${path}`)
-  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(path))
+  const invalid = () => new Error('Invalid capability file at ' + path)
+  if (!entry.isFile() || entry.size > limit) throw invalid()
+  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+  try {
+    const opened = await file.stat()
+    if (!opened.isFile() || opened.size > limit) throw invalid()
+    const buffer = Buffer.allocUnsafe(limit + 1)
+    let offset = 0
+    while (offset <= limit) {
+      const { bytesRead } = await file.read(buffer, offset, buffer.length - offset)
+      if (!bytesRead) return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, offset))
+      offset += bytesRead
+    }
+    throw invalid()
+  } finally {
+    await file.close()
+  }
 }
 
 function release(source: string): Release {
@@ -137,7 +154,10 @@ export class CapabilityStore {
     for (const filename of await filenames(path)) {
       const match = /^cap-([a-z][a-z0-9-]*)\.lock$/.exec(filename)
       if (!match) continue
-      const locked = await readManifestFile(join(path, filename))
+      const locked = await readManifestFile(join(path, filename)).catch((error: unknown) => {
+        if (!missing(error)) throw error
+      })
+      if (locked === undefined) continue
       const entry = release(locked.slice(65))
       if (locked[64] !== '\n' || locked.slice(0, 64) !== entry.digest || entry.manifest.id !== match[1]) {
         throw new Error(`Capability lock mismatch for ${match[1]}`)
