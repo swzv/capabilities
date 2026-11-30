@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mcpCatalogHandler, mcpHandler } from '../dist/index.js'
+import { declare, http, invocation, project, runtime, stdio } from '../test-support/contracts.mjs'
+
+function binding(overrides = {}) {
+  return { endpoint: stdio, operation: 'tool', name: 'echo', timeoutMs: 3000, ...overrides }
+}
+
+test('MCP stdio tools exchange structured JSON arguments', async (t) => {
+  const operate = mcpHandler(binding({ protocol: 'legacy' }))
+  const result = await operate({ note: 'hello', details: { count: 2 } }, {}, invocation)
+  assert.deepEqual(JSON.parse(result.content[0].text), { note: 'hello', details: { count: 2 } })
+})
