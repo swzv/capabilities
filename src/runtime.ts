@@ -82,14 +82,15 @@ export class Runtime {
         const { handler: _handler, plugin, ...entry } = entries.get(name)!
         return structuredClone(plugin ? { ...entry, plugin } : entry)
       })
-    })
+    }, scope)
   }
 
   async plan(name: string, scope?: Scope): Promise<Invocation[]> {
     if (!id(name)) throw new Error('Invalid capability ID')
     checkScope(scope)
     return this.withCatalog(async (global, project) =>
-      this.prepare([resolveRoot(name, scope, global, project)], global, project).approvals)
+      this.prepare([resolveRoot(name, scope, global, project)], global, project).approvals,
+    scope === 'global' ? scope : undefined)
   }
 
   async planDispatch(event: string): Promise<Invocation[]> {
@@ -107,7 +108,7 @@ export class Runtime {
       checkCancelled(signal)
       const entry = resolveRoot(name, scope, global, project)
       return (await this.execute([entry], payload, global, project, retain, signal))[0]
-    })
+    }, scope === 'global' ? scope : undefined)
   }
 
   async dispatch(event: string, input: Json = null, { signal }: RunOptions = {}): Promise<Json[]> {
@@ -119,10 +120,16 @@ export class Runtime {
     })
   }
 
-  private async withCatalog<Result>(run: (global: Catalog, project: Catalog, retain?: RetainPlugins) => Promise<Result>): Promise<Result> {
-    const snapshot = this.bridge?.[acquireBridge]()
+  private async withCatalog<Result>(
+    run: (global: Catalog, project: Catalog, retain?: RetainPlugins) => Promise<Result>,
+    scope?: Scope,
+  ): Promise<Result> {
+    const snapshot = this.bridge?.[acquireBridge](scope)
     try {
-      const [global, project] = await Promise.all([this.store.list('global'), this.store.list('project')])
+      const [global, project] = await Promise.all([
+        scope === 'project' ? [] : this.store.list('global'),
+        scope === 'global' ? [] : this.store.list('project'),
+      ])
       const byId = (entries: Installed[]): Catalog => new Map(entries.map((entry) => [entry.manifest.id, entry]))
       const catalogs = { global: byId(global), project: byId(project) }
       for (const entry of snapshot?.bindings ?? []) catalogs[entry.scope].set(entry.manifest.id, entry)

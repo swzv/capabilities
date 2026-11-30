@@ -95,8 +95,8 @@ export class AgentBridge {
     return this.shutdown
   }
 
-  [acquireBridge]() {
-    const plugins = [...this.active.values()]
+  [acquireBridge](scope?: Scope) {
+    const plugins = [...this.active.values()].filter(({ identity }) => !scope || identity.scope === scope)
     for (const plugin of plugins) plugin.leases++
     const held = new Set(plugins)
     const release = (plugin: ActivePlugin) => {
