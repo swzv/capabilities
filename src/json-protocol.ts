@@ -1,4 +1,5 @@
 import { id, isScope, record, type Json, type Scope } from './manifest.js'
+import { encodeBoundedJson } from './bounded-json.js'
 import { RuntimeError, type Invocation, type RunOptions, type Runtime } from './runtime.js'
 
 export const jsonRequestLimit = 256 * 1024
@@ -110,10 +111,8 @@ export async function handleJsonRequest(runtime: Runtime, source: string, option
         result = await runtime.dispatch(request.event, request.input, options)
         break
     }
-    if (!jsonValue(result)) return jsonFailure('failed')
-    const response = { version: 1, ok: true, result } as const
-    const serialized = JSON.stringify(response)
-    if (Buffer.byteLength(serialized, 'utf8') > jsonResponseLimit) return jsonFailure('failed')
+    const serialized = encodeBoundedJson({ version: 1, ok: true, result }, jsonResponseLimit)
+    if (serialized === undefined) return jsonFailure('failed')
     return JSON.parse(serialized) as JsonResponse
   } catch (error) {
     return jsonFailure(error instanceof RuntimeError ? error.code : 'failed')
