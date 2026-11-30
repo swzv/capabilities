@@ -1,0 +1,14 @@
+{
+  "name": "capabilities-tools",
+  "owner": {
+    "name": "swzv"
+  },
+  "description": "Install the Capabilities shell workflow for Claude Code.",
+  "plugins": [
+    {
+      "name": "capabilities",
+      "source": "./plugins/capabilities",
+      "description": "Discover, plan, and invoke approved capabilities through capable."
+    }
+  ]
+}

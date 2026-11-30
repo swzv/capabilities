@@ -1,0 +1,20 @@
+{
+  "name": "capabilities-tools",
+  "plugins": [
+    {
+      "name": "capabilities",
+      "source": {
+        "source": "local",
+        "path": "./plugins/capabilities"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "interface": {
+        "displayName": "Capabilities"
+      }
+    }
+  ]
+}
