@@ -123,3 +123,20 @@ test('plugin scopes resolve independently and discovery copies manifest data', a
   assert.deepEqual(await host.invoke('review'), { instructions: 'project' })
   assert.deepEqual(await host.invoke('review', null, 'global'), { instructions: 'global' })
 })
+
+test('change subscribers can refresh skills after committed mutations', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  const events = []
+  const removed = Promise.withResolvers()
+  const off = bridge.subscribe(({ action, plugin }) => {
+    events.push([action, plugin.id, bridge.list().length])
+    if (action === 'remove') removed.resolve()
+  })
+  await bridge.load('project', 'extra', () => ({ contributions: [skill('review', 'initial')] }))
+  await bridge.reload('project', 'extra')
+  bridge.remove('project', 'extra')
+  await removed.promise
+  off()
+  assert.deepEqual(events, [['load', 'extra', 1], ['reload', 'extra', 1], ['remove', 'extra', 0]])
+})
