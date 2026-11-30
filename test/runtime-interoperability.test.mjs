@@ -202,3 +202,11 @@ test('cancellation after approval prevents side effects', async (t) => {
     handlers: new Map([['read', () => assert.fail('cancelled handler executed')]]) })
   await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('cancellation takes precedence over a rejecting authorization callback', async (t) => {
+  const { store } = await setup(t)
+  await store.create('project', manifest('read'))
+  const controller = new AbortController()
+  const host = runtime(store, { authorize: async () => { controller.abort(); throw new Error('private') } })
+  await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
+})
