@@ -112,9 +112,11 @@ export class AgentBridge {
     try {
       if (await this.policy.authorizeLoad(identity) !== true) throw new Error('Plugin load denied')
       const generation = await load(identity)
+      const dispose = generation?.dispose
+      if (dispose !== undefined && typeof dispose !== 'function') throw new Error('Expected a plugin disposal function')
       const next: ActivePlugin = {
         identity, loader: load, bindings: [], leases: 0, retired: false,
-        dispose: typeof generation?.dispose === 'function' ? generation.dispose.bind(generation) : undefined,
+        dispose: dispose?.bind(generation),
       }
       try {
         if (!Array.isArray(generation?.contributions)) throw new Error('Expected plugin contributions')
