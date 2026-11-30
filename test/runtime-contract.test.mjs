@@ -32,3 +32,10 @@ test('legacy subagent registrations still use the handlers map', async (t) => {
   const host = runtime(store, { handlers: new Map([['legacy', (input) => ({ legacy: input })]]) })
   assert.deepEqual(await host.invoke('writer', 23), { legacy: 23 })
 })
+
+test('tool invocation cannot consume subagent registrations', async (t) => {
+  const { store } = await project(t)
+  await declare(store, 'echo', { kind: 'tool', handler: 'shared' })
+  const host = runtime(store, { agents: new Map([['shared', () => assert.fail('wrong namespace')]]) })
+  await assert.rejects(host.invoke('echo'), /Missing host handler/)
+})
