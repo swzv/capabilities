@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { handleJsonLines } from '../dist/index.js'
@@ -174,4 +176,18 @@ test('line mode assembles heavily fragmented frames in a fixed buffer', async ()
   const input = Buffer.from(info.padEnd(16 * 1024, ' ') + '\n')
   const fragments = [...input].map((byte) => [byte])
   assert.deepEqual(codes(await collect(fragments)), ['ok'])
+})
+
+test('persistent shell clients get replies before they close stdin', { timeout: 5000 }, async (t) => {
+  const { workspace } = await project(t)
+  const child = spawn(process.execPath, [cli, 'json', '--lines'], { cwd: workspace })
+  const exited = once(child, 'exit')
+  t.after(() => { if (child.exitCode === null) child.kill() })
+  const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  child.stdin.write(info + '\n')
+  assert.equal(JSON.parse((await replies.next()).value).result.protocol, 1)
+  child.stdin.write(list + '\n')
+  assert.deepEqual(JSON.parse((await replies.next()).value).result, [])
+  child.stdin.end()
+  assert.equal((await exited)[0], 0)
 })
