@@ -210,3 +210,16 @@ test('cancellation takes precedence over a rejecting authorization callback', as
   const host = runtime(store, { authorize: async () => { controller.abort(); throw new Error('private') } })
   await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
 })
+
+test('cancellation stops secret collection before the next key', async (t) => {
+  const { store } = await setup(t)
+  await declare(store, 'read', { kind: 'tool', handler: 'read', secrets: ['FIRST', 'SECOND'] })
+  const controller = new AbortController()
+  const host = runtime(store, { secret: (_approval, name, signal) => {
+    assert.equal(signal, controller.signal)
+    assert.equal(name, 'FIRST')
+    controller.abort()
+    return 'ignored'
+  }, handlers: new Map([['read', () => assert.fail('cancelled handler received secrets')]]) })
+  await assert.rejects(host.invoke('read', null, undefined, { signal: controller.signal }), { code: 'cancelled' })
+})
