@@ -175,3 +175,12 @@ test('asynchronous listener failures are reported after the change commits', asy
   assert.deepEqual(await reported.promise, ['load', 'observer failed'])
   assert.equal(bridge.listPlugins()[0], active)
 })
+
+test('runtime discovery uses project precedence for stored capabilities', async (t) => {
+  const { store, host } = await setup(t)
+  await store.create('global', manifest('review', { instructions: 'global' }))
+  await store.create('project', manifest('review', { instructions: 'project' }))
+  const [entry] = await host.list()
+  assert.equal(entry.scope, 'project')
+  assert.deepEqual(await host.invoke(entry.manifest.id), { instructions: 'project' })
+})
