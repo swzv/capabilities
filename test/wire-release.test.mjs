@@ -59,3 +59,8 @@ test('wire rejects trailing JSON document', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"info\"}\n{}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects UTF8 byte order mark', async () => {
+  const reply = await handleJsonRequest(noRuntime, "\uFEFF{\"version\":1,\"op\":\"info\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
