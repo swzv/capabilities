@@ -1,10 +1,13 @@
 import { extname, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { PluginLoader } from './bridge.js'
 import { readManifestFile } from './store.js'
 
-export function modulePlugin(path: string): PluginLoader {
-  const entry = resolve(path)
+export function modulePlugin(path: string | URL): PluginLoader {
+  if (path instanceof URL && (path.protocol !== 'file:' || path.search || path.hash)) {
+    throw new Error('Expected a local file URL for the plugin entry')
+  }
+  const entry = path instanceof URL ? fileURLToPath(path) : resolve(path)
   if (extname(entry).toLowerCase() !== '.mjs') throw new Error('Expected a trusted .mjs plugin entry')
   return async (identity) => {
     const url = pathToFileURL(entry)
