@@ -66,8 +66,9 @@ export class AgentBridge {
   }
 
   subscribe(listener: ChangeListener): () => void {
-    this.listeners.add(listener)
-    return () => { this.listeners.delete(listener) }
+    const subscription: ChangeListener = (change) => listener(change)
+    this.listeners.add(subscription)
+    return () => { this.listeners.delete(subscription) }
   }
 
   async drain(): Promise<void> {
