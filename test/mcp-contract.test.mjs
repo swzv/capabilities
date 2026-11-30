@@ -28,3 +28,8 @@ test('MCP resources return content for the fixed URI', async (t) => {
   const resource = mcpHandler(binding({ operation: 'resource', uri: 'fixture://about', protocol: 'legacy' }))
   assert.deepEqual((await resource(null, {}, invocation)).contents, [{ uri: 'fixture://about', text: 'fixture resource' }])
 })
+
+test('MCP prompt bindings accept string arguments', async (t) => {
+  const prompt = mcpHandler(binding({ operation: 'prompt', name: 'welcome', protocol: 'legacy' }))
+  assert.equal((await prompt({ name: 'friend' }, {}, invocation)).messages[0].content.text, 'Hello, friend')
+})
