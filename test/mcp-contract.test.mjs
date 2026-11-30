@@ -23,3 +23,8 @@ test('MCP streamable HTTP reaches approved loopback endpoints', async (t) => {
   const result = await mcpHandler(binding({ endpoint, protocol: 'legacy' }))({ message: 'via http' }, {}, invocation)
   assert.deepEqual(JSON.parse(result.content[0].text), { message: 'via http' })
 })
+
+test('MCP resources return content for the fixed URI', async (t) => {
+  const resource = mcpHandler(binding({ operation: 'resource', uri: 'fixture://about', protocol: 'legacy' }))
+  assert.deepEqual((await resource(null, {}, invocation)).contents, [{ uri: 'fixture://about', text: 'fixture resource' }])
+})
