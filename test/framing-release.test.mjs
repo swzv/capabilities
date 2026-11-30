@@ -65,3 +65,7 @@ test('line mode reports consecutive blank frames individually', async (t) => {
 test('line mode rejects invalid UTF8 and decodes the next valid frame', async (t) => {
   assert.deepEqual(codes(await collect([[0xff], '\n', info + '\n'])), ['invalid-request', 'ok'])
 })
+
+test('line mode rejects a UTF8 BOM before a document', async (t) => {
+  assert.deepEqual(codes(await collect([[0xef, 0xbb, 0xbf], info + '\n'])), ['invalid-request'])
+})
