@@ -38,3 +38,12 @@ test('planning prefers project declarations with an omitted scope', async (t) =>
   const local = await store.create('project', manifest('read', { instructions: 'project' }))
   assert.equal((await host.plan('read'))[0].digest, local.digest)
 })
+
+test('planning global workflows resolves only global steps', async (t) => {
+  const { store, host } = await setup(t)
+  const original = await store.create('global', manifest('read'))
+  await store.create('project', manifest('read', { instructions: 'project' }))
+  await declare(store, 'build', { kind: 'workflow', steps: ['read'] }, 'global')
+  const step = (await host.plan('build'))[1]
+  assert.deepEqual([step.scope, step.digest], ['global', original.digest])
+})
