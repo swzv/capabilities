@@ -18,3 +18,7 @@ test("capability identifiers enforce the portable length limit", () => {
 test("manifest version rejects leading zero components", () => {
   assert.throws(() => parseManifest(manifest('review', { "version":"01.2.3" })), { message: "Invalid capability metadata" })
 })
+
+test("manifest version rejects implicit prerelease negotiation", () => {
+  assert.throws(() => parseManifest(manifest('review', { "version":"1.0.0-beta" })), { message: "Invalid capability metadata" })
+})
