@@ -311,3 +311,22 @@ test('bridge close waits for ongoing calls and asynchronous disposal', async (t)
   await close
   assert.equal(closed, true)
 })
+
+test('bridge close discards a generation prepared by a pending loader', async (t) => {
+  const { bridge } = await setup(t)
+  const started = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  let disposed = false
+  const load = bridge.load('project', 'late', async () => {
+    started.resolve()
+    await finish.promise
+    return { contributions: [skill('read')], dispose: () => { disposed = true } }
+  })
+  await started.promise
+  const close = bridge.close()
+  finish.resolve()
+  await assert.rejects(load, /Bridge is closed/)
+  await close
+  assert.equal(disposed, true)
+  assert.deepEqual(bridge.list(), [])
+})
