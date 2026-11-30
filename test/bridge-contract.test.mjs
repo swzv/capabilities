@@ -87,3 +87,15 @@ test('load policy runs before any external plugin factory', async (t) => {
   await assert.rejects(bridge.load('project', 'extra', () => assert.fail('factory executed')), /load denied/)
   assert.deepEqual(bridge.list(), [])
 })
+
+test('duplicate contributions reject the whole generation and dispose it', async (t) => {
+  const { store } = await project(t)
+  const bridge = new AgentBridge(store, { authorizeLoad: () => true })
+  await bridge.load('project', 'first', () => ({ contributions: [skill('taken', 'original')] }))
+  const disposed = Promise.withResolvers()
+  await assert.rejects(bridge.load('project', 'second', () => ({
+    contributions: [skill('unique', 'unpublished'), skill('taken', 'conflict')], dispose: disposed.resolve,
+  })), /Duplicate live capability/)
+  await disposed.promise
+  assert.deepEqual(bridge.list().map(({ manifest }) => manifest.id), ['taken'])
+})
