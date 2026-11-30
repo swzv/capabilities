@@ -356,3 +356,13 @@ test('bridge close emits removal notices for active plugins', async (t) => {
   await bridge.close()
   assert.deepEqual(seen, [['remove', 'first']])
 })
+
+test('trusted file URLs can load module paths containing spaces and hashes', async (t) => {
+  const { workspace, bridge, host } = await setup(t)
+  const folder = join(workspace, 'plugins space')
+  await mkdir(folder)
+  const filename = join(folder, 'entry #one.mjs')
+  await writeFile(filename, 'export default () => ({ contributions: [{ manifest: ' + JSON.stringify(manifest('read')) + ' }] })')
+  await bridge.load('project', 'extension', modulePlugin(pathToFileURL(filename)))
+  assert.deepEqual(await host.invoke('read'), { instructions: 'hello' })
+})
