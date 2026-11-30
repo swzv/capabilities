@@ -169,3 +169,9 @@ test('legacy shell mode still supports multiline JSON as one EOF request', async
   assert.equal(result.status, 0, result.stderr)
   assert.equal(JSON.parse(result.stdout).result.protocol, 1)
 })
+
+test('line mode assembles heavily fragmented frames in a fixed buffer', async () => {
+  const input = Buffer.from(info.padEnd(16 * 1024, ' ') + '\n')
+  const fragments = [...input].map((byte) => [byte])
+  assert.deepEqual(codes(await collect(fragments)), ['ok'])
+})

@@ -6,7 +6,7 @@ export async function* handleJsonLines(
   chunks: AsyncIterable<Uint8Array>,
   options?: () => RunOptions,
 ): AsyncGenerator<JsonResponse> {
-  let parts: Buffer[] = []
+  const frame = Buffer.allocUnsafe(jsonRequestLimit)
   let length = 0
   let oversized = false
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
@@ -15,7 +15,7 @@ export async function* handleJsonLines(
     if (oversized) return jsonFailure('invalid-request')
     let text: string
     try {
-      text = decoder.decode(Buffer.concat(parts, length))
+      text = decoder.decode(frame.subarray(0, length))
     } catch {
       return jsonFailure('invalid-request')
     }
@@ -28,17 +28,13 @@ export async function* handleJsonLines(
     while (start < data.length) {
       const newline = data.indexOf(10, start)
       const end = newline === -1 ? data.length : newline
-      if (!oversized && length + end - start > jsonRequestLimit) {
-        oversized = true
-        parts = []
-      }
+      if (length + end - start > jsonRequestLimit) oversized = true
       if (!oversized && end > start) {
-        parts.push(Buffer.from(data.subarray(start, end)))
+        data.copy(frame, length, start, end)
         length += end - start
       }
       if (newline === -1) break
       const reply = await response()
-      parts = []
       length = 0
       oversized = false
       yield reply
