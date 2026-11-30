@@ -129,3 +129,8 @@ test('wire rejects event plan with an invalid event', async () => {
   const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan-event\",\"event\":\"on:save\"}")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects event plan with a scope', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"plan-event\",\"event\":\"save\",\"scope\":\"global\"}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
