@@ -54,3 +54,8 @@ test('wire rejects top level boolean', async () => {
   const reply = await handleJsonRequest(noRuntime, "true")
   assert.equal(reply.error.code, 'invalid-request')
 })
+
+test('wire rejects trailing JSON document', async () => {
+  const reply = await handleJsonRequest(noRuntime, "{\"version\":1,\"op\":\"info\"}\n{}")
+  assert.equal(reply.error.code, 'invalid-request')
+})
