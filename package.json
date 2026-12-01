@@ -1,6 +1,6 @@
 {
-  "name": "tink-capabilities",
-  "version": "0.17.0",
+  "name": "@swzv/capabilities",
+  "version": "0.17.1",
   "description": "In-process agent bridge for live external capabilities",
   "type": "module",
   "license": "MIT",

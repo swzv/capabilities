@@ -3,7 +3,7 @@
 Create one `AgentBridge` and one `Runtime` for a host session. The bridge owns live registrations and the runtime uses them for invocations and event dispatch. The host owns plugin discovery, installation decisions, secrets, file tools, model adapters, and connector implementations.
 
 ```ts
-import { AgentBridge, CapabilityStore, Runtime, manifestPlugin, modulePlugin } from 'tink-capabilities'
+import { AgentBridge, CapabilityStore, Runtime, manifestPlugin, modulePlugin } from '@swzv/capabilities'
 
 const store = new CapabilityStore({ projectRoot: process.cwd() })
 const bridge = new AgentBridge(store, { authorizeLoad: approvePluginLoad })

@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: An existing version tag, such as v0.17.0
+        description: An existing version tag, such as v0.17.1
         type: string
         required: true
+      publish_npm:
+        description: Also publish the tarball to npm
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,10 +37,14 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check package version
+      - name: Check scoped package name and version
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: node -e 'if ("v" + require("./package.json").version !== process.env.RELEASE_TAG) process.exit(1)'
+        run: |
+          node -e 'const { name, version } = require("./package.json");
+          if (name !== "@swzv/capabilities" || "v" + version !== process.env.RELEASE_TAG) {
+            throw new Error("Expected @swzv/capabilities with a version matching the release tag");
+          }'
       - run: npm ci
       - run: npm test
       - run: npm run test:package
@@ -47,7 +55,7 @@ jobs:
           path: release/*.tgz
           if-no-files-found: error
 
-  publish:
+  publish-github:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,4 +74,33 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release create "$RELEASE_TAG" "release/tink-capabilities-${RELEASE_TAG#v}.tgz" --verify-tag --generate-notes
+          package="swzv-capabilities-${RELEASE_TAG#v}.tgz"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release download "$RELEASE_TAG" --pattern "$package" --output "$RUNNER_TEMP/$package"
+            cmp "release/$package" "$RUNNER_TEMP/$package"
+          else
+            gh release create "$RELEASE_TAG" "release/$package" --verify-tag --generate-notes
+          fi
+
+  publish-npm:
+    if: inputs.publish_npm && github.ref == 'refs/heads/main'
+    needs: publish-github
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-package
+          path: release
+      - name: Publish to npm with trusted publishing
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: npm publish "./release/swzv-capabilities-${RELEASE_TAG#v}.tgz" --access public --ignore-scripts
