@@ -9,7 +9,8 @@
   <a href="#let-your-agent-install-it"><strong>Install with your agent</strong></a> &nbsp;·&nbsp;
   <a href="#connect-your-agent">Codex &amp; Claude Code</a> &nbsp;·&nbsp;
   <a href="ADAPTERS.md">Host SDK</a> &nbsp;·&nbsp;
-  <a href="CATALOG.md">Capability Catalog</a>
+  <a href="CATALOG.md">Capability Catalog</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p>

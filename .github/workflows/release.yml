@@ -49,10 +49,21 @@ jobs:
       - run: npm test
       - run: npm run test:package
       - run: mkdir release && npm pack --pack-destination release
+      - name: Collect changelog notes
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -f CHANGELOG.md ]]; then
+            awk -v heading="## $RELEASE_TAG" '
+              /^## / { if (matched) exit; matched = ($0 == heading); next }
+              matched { print }
+            ' CHANGELOG.md > release/notes.md
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-package
-          path: release/*.tgz
+          path: release/
           if-no-files-found: error
 
   publish-github:
@@ -78,6 +89,8 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release download "$RELEASE_TAG" --pattern "$package" --output "$RUNNER_TEMP/$package"
             cmp "release/$package" "$RUNNER_TEMP/$package"
+          elif [[ -s release/notes.md ]]; then
+            gh release create "$RELEASE_TAG" "release/$package" --verify-tag --notes-file release/notes.md
           else
             gh release create "$RELEASE_TAG" "release/$package" --verify-tag --generate-notes
           fi

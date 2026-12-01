@@ -4,6 +4,8 @@ CI checks builds, tests, and an offline package install on Linux and Windows usi
 
 ## Publish a prebuilt GitHub release
 
+Before tagging, add a `## vX.Y.Z` section to [CHANGELOG.md](CHANGELOG.md). Describe user-facing changes and bug fixes with commit links. Credit the author and committer from Git and include co-authors where the commits record them. The workflow uses that section for the GitHub release notes and falls back to GitHub's generated notes for tags without a section.
+
 ```sh
 git tag -s v0.17.1 -m "Capabilities 0.17.1"
 git push origin v0.17.1
