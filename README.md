@@ -27,8 +27,8 @@
 Copy this prompt into Codex, Claude Code, or any agent with shell access.
 
 ```text
-Read https://github.com/swzv/capabilities/blob/main/INSTALL.md and install Tink
-Capabilities globally in the environment where you run shell commands. Verify
+Read https://github.com/swzv/capabilities/blob/main/INSTALL.md and install
+@swzv/capabilities globally from npm where you run shell commands. Verify
 that capable --help works from outside this project. Then follow
 https://github.com/swzv/capabilities/blob/main/INTEGRATIONS.md for this agent.
 For Codex or Claude Code, use its Capabilities plugin. For another agent,
@@ -107,20 +107,18 @@ See the [host integration guide](ADAPTERS.md) for the external plugin contract, 
 
 ## Quick start
 
-Requires Node.js 22.18 or later. Install `capable` from source.
+Requires Node.js 22.18 or later. Install `capable` globally from npm.
+
+```sh
+npm install --global "@swzv/capabilities" --registry=https://registry.npmjs.org
+capable --help
+```
+
+Clone the repository for the example manifest. In an interactive terminal, add the skill to the project's scope and type `y` at the approval prompt.
 
 ```sh
 git clone https://github.com/swzv/capabilities.git
 cd capabilities
-npm ci
-npm run build
-npm link
-capable --help
-```
-
-From an interactive terminal in the checkout, add the example skill to this project's scope and run it. Type `y` at the approval prompt.
-
-```sh
 capable reshape create ./examples/catalog/cap-review-notes@1.0.0.json
 capable reshape list
 capable run project review-notes

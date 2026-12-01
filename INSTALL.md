@@ -1,15 +1,15 @@
 # Install Capabilities
 
-Use Node.js 22.18 or later. Install `@swzv/capabilities` globally in the environment where your agent runs shell commands, then verify `capable --help` from outside the checkout.
+Use Node.js 22.18 or later. For agent setup, install `@swzv/capabilities` globally from the public npm registry in the environment where your agent runs shell commands.
 
 ## From npm
 
-Once your chosen version is available on npm, install it with:
-
 ```sh
-npm install --global "@swzv/capabilities"
+npm install --global "@swzv/capabilities" --registry=https://registry.npmjs.org
 capable --help
 ```
+
+Run `capable --help` from outside the project checkout to verify the global install. Then follow the [agent setup guide](INTEGRATIONS.md) for Codex, Claude Code, or another agent.
 
 ## From a GitHub release
 
@@ -23,7 +23,7 @@ capable --help
 
 Use the source instructions when the selected tag has no release asset yet. [GitHub releases](https://github.com/swzv/capabilities/releases)
 
-## From source
+## From source for development
 
 ```sh
 git clone https://github.com/swzv/capabilities.git
@@ -35,5 +35,3 @@ capable --help
 ```
 
 `npm link` installs a global link to this checkout. Keep the checkout available so the link continues to work.
-
-See [agent integration](INTEGRATIONS.md) for Codex and Claude Code, or use the [JSON shell interface](JSON.md) from another host.
