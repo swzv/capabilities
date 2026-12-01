@@ -16,8 +16,8 @@ Run `capable --help` from outside the project checkout to verify the global inst
 Download the `swzv-capabilities-VERSION.tgz` asset for the version you chose and install the local file.
 
 ```sh
-gh release download v0.17.1 --repo swzv/capabilities --pattern swzv-capabilities-0.17.1.tgz
-npm install --global ./swzv-capabilities-0.17.1.tgz
+gh release download v0.17.2 --repo swzv/capabilities --pattern swzv-capabilities-0.17.2.tgz
+npm install --global ./swzv-capabilities-0.17.2.tgz
 capable --help
 ```
 

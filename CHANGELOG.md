@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.17.2
+
+### Changed
+
+- GitHub Releases now takes its notes from the matching changelog entry in the tagged checkout. The entry records what changed, which version shipped each fix, and who contributed. [68eb3eb](https://github.com/swzv/capabilities/commit/68eb3eb0287ef49379cbd100e768a8f68a75f53a)
+- Added a changelog link to the README and updated the GitHub tarball installation example for this version.
+
+### Credits
+
+- **Commit author and committer** Ahmed Shafiq ([@swzv](https://github.com/swzv)).
+
+[Compare v0.17.1 to v0.17.2](https://github.com/swzv/capabilities/compare/v0.17.1...v0.17.2)
+
 ## v0.17.1
 
 The first public npm release of `@swzv/capabilities`. Install it globally to use the `capable` CLI.
