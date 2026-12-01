@@ -1,45 +1,36 @@
 # Releasing Capabilities
 
-CI checks builds, tests, and an offline package install on Linux and Windows using Node 22.18 and 24. Commit a version bump, check CI, and use a signed version tag that matches `package.json`. In the examples below, replace `v0.17.1` with the tag you're releasing. The first scoped release is `v0.17.1`.
+CI checks builds, tests, and an offline package install on Linux and Windows using Node 22.18 and 24. Commit a version bump, check CI, and use a signed version tag that matches `package.json`. In the examples below, replace `v0.17.3` with the tag you're releasing.
 
-## Publish a prebuilt GitHub release
+## Publish a GitHub release
 
-Before tagging, add a `## vX.Y.Z` section to [CHANGELOG.md](CHANGELOG.md). Describe user-facing changes and bug fixes with commit links. Credit the author and committer from Git and include co-authors where the commits record them. The workflow uses that section for the GitHub release notes and falls back to GitHub's generated notes for tags without a section.
+Before tagging, add a `## vX.Y.Z` section to [CHANGELOG.md](CHANGELOG.md). Describe user-facing changes and bug fixes with commit links. Credit the author and committer from Git and include co-authors where the commits record them.
 
 ```sh
-git tag -s v0.17.1 -m "Capabilities 0.17.1"
-git push origin v0.17.1
-gh workflow run release.yml --ref main -f tag=v0.17.1
+git tag -s v0.17.3 -m "Capabilities 0.17.3"
+git push origin v0.17.3
 ```
 
-The Release workflow builds and tests the tagged checkout, then uploads the prebuilt `.tgz` to GitHub Releases. Re-running the workflow checks an existing asset against the new build. Users can [install the release globally](INSTALL.md#from-a-github-release) without building it from source. [Running a GitHub workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+Open [GitHub Releases](https://github.com/swzv/capabilities/releases/new), choose the pushed tag, add the notes, and click **Publish release**. Publishing a stable release starts the Release workflow. It builds and tests the tagged checkout, attaches the prebuilt `.tgz` or checks the existing asset against the build, then publishes that tarball to npm. The workflow leaves drafts and prereleases alone.
+
+You can also use the Release workflow to create the GitHub release and fill in its notes from the tagged changelog. It publishes to npm in the same run because GitHub suppresses release events created with the workflow token. [GitHub workflow token behavior](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs)
+
+```sh
+gh workflow run release.yml --ref main -f tag=v0.17.3
+```
 
 ## Set up npm publishing
 
-1. If the package does not exist on npm yet, run the GitHub-only release above. Sign in to npm with an account with publishing rights for the npm scope `@swzv` and two-factor authentication enabled, then publish that exact release tarball once. Complete the npm approval prompt if requested.
+On npmjs.com, open the `@swzv/capabilities` package settings. Under **Trusted Publisher**, select **GitHub Actions**, then enter these values and save.
 
-   ```sh
-   gh release download v0.17.1 --repo swzv/capabilities --pattern swzv-capabilities-0.17.1.tgz
-   npm login --registry=https://registry.npmjs.org
-   npm publish ./swzv-capabilities-0.17.1.tgz --access public --registry=https://registry.npmjs.org
-   ```
+| Setting | Value |
+| --- | --- |
+| Organization or user | `swzv` |
+| Repository | `capabilities` |
+| Workflow filename | `release.yml` |
+| Environment name | Leave blank |
+| Allowed actions | Enable **Allow npm publish** |
 
-2. On npmjs.com, open the `@swzv/capabilities` package settings. Under **Trusted Publisher**, select **GitHub Actions**, then enter these values and save.
-
-   | Setting | Value |
-   | --- | --- |
-   | Organization or user | `swzv` |
-   | Repository | `capabilities` |
-   | Workflow filename | `release.yml` |
-   | Environment name | Leave blank |
-   | Allowed actions | Enable **Allow npm publish** |
-
-   The job authenticates through GitHub Actions OIDC. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
-
-3. For the next version, push a new signed tag and opt in to publishing the same tarball to npm. npm accepts each package version once.
-
-   ```sh
-   gh workflow run release.yml --ref main -f tag=v0.17.2 -f publish_npm=true
-   ```
+The job authenticates through GitHub Actions OIDC. After this one-time setup, releases publish directly without manual npm approval. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
 Plugin distribution comes from the repository's Codex and Claude Code plugin manifests.

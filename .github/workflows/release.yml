@@ -1,45 +1,43 @@
 name: Release
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: An existing version tag, such as v0.17.1
+        description: An existing version tag, such as v0.17.3
         type: string
         required: true
-      publish_npm:
-        description: Also publish the tarball to npm
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.tag }}
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
   build:
+    if: (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Validate tag format
         shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ github.event_name == 'release' && github.sha || format('refs/tags/{0}', inputs.tag) }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
       - name: Check scoped package name and version
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           node -e 'const { name, version } = require("./package.json");
           if (name !== "@swzv/capabilities" || "v" + version !== process.env.RELEASE_TAG) {
@@ -51,8 +49,6 @@ jobs:
       - run: mkdir release && npm pack --pack-destination release
       - name: Collect changelog notes
         shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           if [[ -f CHANGELOG.md ]]; then
             awk -v heading="## $RELEASE_TAG" '
@@ -82,13 +78,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           package="swzv-capabilities-${RELEASE_TAG#v}.tgz"
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release download "$RELEASE_TAG" --pattern "$package" --output "$RUNNER_TEMP/$package"
-            cmp "release/$package" "$RUNNER_TEMP/$package"
+          if release=$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,assets); then
+            jq -e '(.isDraft or .isPrerelease) | not' <<< "$release" >/dev/null
+            if jq -e --arg name "$package" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              gh release download "$RELEASE_TAG" --pattern "$package" --output "$RUNNER_TEMP/$package"
+              cmp "release/$package" "$RUNNER_TEMP/$package"
+            else
+              gh release upload "$RELEASE_TAG" "release/$package"
+            fi
+          elif [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            echo "Could not look up the published release." >&2
+            exit 1
           elif [[ -s release/notes.md ]]; then
             gh release create "$RELEASE_TAG" "release/$package" --verify-tag --notes-file release/notes.md
           else
@@ -96,7 +99,6 @@ jobs:
           fi
 
   publish-npm:
-    if: inputs.publish_npm && github.ref == 'refs/heads/main'
     needs: publish-github
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -114,6 +116,14 @@ jobs:
           path: release
       - name: Publish to npm with trusted publishing
         shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: npm publish "./release/swzv-capabilities-${RELEASE_TAG#v}.tgz" --access public --ignore-scripts
+        run: |
+          package="./release/swzv-capabilities-${RELEASE_TAG#v}.tgz"
+          if integrity=$(npm view "@swzv/capabilities@${RELEASE_TAG#v}" dist.integrity --prefer-online); then
+            if [[ -n "$integrity" ]]; then
+              expected="sha512-$(openssl dgst -sha512 -binary "$package" | openssl base64 -A)"
+              [[ "$integrity" == "$expected" ]]
+              echo "This tarball is already published."
+              exit 0
+            fi
+          fi
+          npm publish "$package" --access public --ignore-scripts
